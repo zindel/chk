@@ -6,7 +6,7 @@ text, in place, in (almost) any app, via a global shortcut. Open source on GitHu
 a commercial product. Bundle id: `io.github.zindel.chk` (the XPC service is
 `io.github.zindel.chk.inference`).
 
-Status of this document: planning spec, written 2026-11-28, before any code exists.
+Status of this document: planning spec, written 2026-11-28, before any code existed; outcomes of each phase are appended to §15.
 Claims marked **[verify]** come from memory and were not checked against a live source
 during planning; an implementer must confirm them at the start of the phase that depends
 on them. Numbers marked **[est]** are estimates to be replaced by measurements.
@@ -825,6 +825,9 @@ Eval log is off by default, records nothing from secure fields or denylisted app
 
 Teaching (engineering): none ML; this phase is platform work.
 
+Outcome (2026-11-29): built, automated checks green; the manual matrix in
+`docs/APP-MATRIX.md` is open (it needs the user's Accessibility grant). Decisions in §15.
+
 ### Phase 3 — Grammar v0, zero-shot in the app (≈ 1–2 weeks)
 
 Deliverables: `GrammarEngine` with MLXLLM in the helper, model fetched on first use
@@ -862,6 +865,29 @@ not.
 
 Teaching: synthetic data, LoRA/QLoRA, overfitting to synthetic dev, quantisation
 trade-offs, regression evals.
+
+Optional, not scheduled: **encoder-based error detection (mmBERT).**
+
+- **Which encoder.** Plain ModernBERT covers English and code only, so it is not usable
+  here. Its multilingual successor mmBERT (2025; small ≈ 140 M parameters, base
+  ≈ 300 M) covers Czech. Its licence is believed to be MIT [verify]. mmBERT is an
+  encoder, so it cannot rewrite text; it can only label it. That leaves two roles to
+  evaluate.
+- **(1) Error detector in front of the LLM.** It flags sentences, or tokens, that
+  contain errors, and only flagged sentences go to stage B.
+  - *Why:* Phase 0 found that zero-shot Qwen changes about ⅓ of text that was already
+    correct, and a gate would keep that text away from the LLM. It also cuts latency:
+    an encoder takes tens of ms, the LLM about 1 s per sentence.
+  - *Labels:* almost free. For eval and dev they come from the GECCC M2 edit spans;
+    for training, from the synthetic corruptor (§7.4), which keeps them licence-clean.
+- **(2) GECToR-style edit tagger,** as a standalone baseline for conservative mode.
+  - *Inflection:* Czech inflection limits it, because it needs a morphological
+    generator. The MorphoDiTa dictionaries are NC-licensed, which conflicts with
+    Track S.
+  - *Word order:* it cannot reorder words.
+- **Metrics:** the detector's sentence-level precision and recall, then end-to-end
+  F0.5, no-op accuracy and latency, each against the LLM-only pipeline.
+- **Teaching:** encoder vs decoder; tagging vs generation.
 
 ### Phase 5 — Speed and UX polish (≈ 1–2 weeks)
 
@@ -1013,3 +1039,70 @@ Phase 1 outcomes (2026-11-29; numbers in `docs/RESULTS.md`):
   forms make up most of the rest. Words absent from the dictionary are restored at
   81 %, words seen ≥ 10 000 times at 99.65 %.
 - **Levers left** are tabled, not scheduled: §5.1, "Stage A future improvements".
+
+Phase 2 outcomes (2026-11-29; design as built in `docs/ARCHITECTURE.md`, matrix in
+`docs/APP-MATRIX.md`):
+
+- **No third-party Swift dependencies.** The plan named KeyboardShortcuts and GRDB.
+  Neither is used. The hotkey calls Carbon `RegisterEventHotKey` directly, and the
+  shortcut recorder is about 60 lines of our own code. The history and the eval log are
+  JSON files. The build stays offline, and there are no extra licences to track.
+- **Bundle from SwiftPM, no Xcode project.** `scripts/build-app.sh` assembles `chk.app`
+  from SwiftPM products: the app, the XPC helper with the model in its resources, and
+  `chk-cli` in `Contents/Helpers`. As a result, `swift build` / `swift test` in
+  `make verify` cover all code.
+- **Dev signing.** A self-signed code-signing identity, "chk Local Dev", is created
+  once by `make dev-cert`. Its designated requirement is `identifier
+  "io.github.zindel.chk" and certificate leaf = H"…"`, which stays the same across
+  rebuilds, so the Accessibility grant survives. An ad-hoc signature does not keep it.
+  codesign does not need the certificate to be trusted. The hardened runtime works
+  without entitlements. Developer ID stays in Phase 6.
+- **Safety rules added beyond §4.1:**
+  - **Empty selection.** A zero-length AX selection is "nothing selected" in every app,
+    and chk never presses ⌘C on it. Editors copy the whole line on ⌘C, so the paste
+    would duplicate it.
+  - **Modifiers still held.** If modifiers are still held after 500 ms, chk refuses.
+    Before ⌘V it leaves the result on the clipboard instead of pasting.
+  - **Focus.** Before every synthetic key event, chk re-checks the frontmost app and
+    the focused element.
+  - **AX write.** A write is treated as "not applied" only if both the selection and
+    the text are exactly as captured, checked again after a 50 ms settle. Any other
+    mismatch copies the result to the clipboard and never pastes, so the change can
+    never be applied twice.
+  - **Clipboard restore.** The clipboard is restored only if nobody wrote to it after
+    chk did.
+- **Terminals and Neovim** (user request, 2026-11-29). In terminals ⌃⌥D does nothing
+  and shows a hint. Neovim users filter through `chk-cli diacritics -` with the plugin
+  in `editor/nvim/`. The filter is byte-exact and passes the input through on errors.
+  It reaches the running app's helper through a Unix-socket relay (28 ms for one line);
+  without the app it loads the model in-process (103 ms). A bundled XPC service cannot
+  be reached from outside its app, which is why the relay exists.
+- **XPC.** Every request carries the idle timeout, so there is no separate configure
+  call. Calls time out after 30 s. A timeout drops the connection and is not retried;
+  a connection error is retried once.
+- **Eval-log schema 1, as built (refines §7.6):**
+  - **Signals are separate lines.** They are appended as `"kind":"signal"` lines and
+    merged by id. A user signal (`undone`, `rejected`) is final and beats the automatic
+    re-read in either order; the app also skips the re-read after one. Otherwise the
+    last signal wins.
+  - **`replace` values.** `replace` can also be `none` (no change).
+  - **`edited_later`.** A diacritics-only edit counts as `edited_later` whatever the
+    similarity.
+  - **`accepted_session`.** `make own-evals` adds this label. It covers a correction
+    replaced in place (`ax` or `clipboard`) that has no later signal. Most real use goes
+    through the clipboard path, and the field cannot be re-read there. Without this
+    label the log would never reach the 600 threshold.
+  - **Progress toward 600** counts every gold-bearing record (`accepted_unchanged`,
+    `accepted_session` and `edited_later`), split into dev and test. Each label and the
+    `user_diacritics` / `model_confirmed` subsets are reported separately.
+- **Not verified by an agent:** every app row, the absence of an Input Monitoring
+  prompt, and the password-field refusals. All of these need the Accessibility grant,
+  and the agents had none. They are the manual checklist in `docs/APP-MATRIX.md`.
+
+- **Synthetic key chords (Phase 2, 2026-11-29):** every ⌘C/⌘V that chk posts is a full
+  chord with an explicit Command up, and the held-keys check reads physical keys only
+  (`.hidSystemState`). Without the Command up, chk's own ⌘C left Command latched, so
+  the paste was refused in every app that is read through the clipboard. LibreOffice
+  and Telegram both hit this.
+- **Encoder error detection (mmBERT), 2026-11-29:** the user's decision is that this is
+  optional for Phase 4, to be considered later (§12, Phase 4, "Optional, not scheduled").

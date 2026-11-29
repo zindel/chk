@@ -4,14 +4,65 @@
 Czech diacritics and fixes clear Czech grammar errors in selected text, in place, in
 almost any app, via a global shortcut. Open source, non-commercial, MIT (`LICENSE`).
 
-Status: **Phase 1 — diacritics model.** There is no app yet. This repo holds the
-evaluation harness and eval sets (Phase 0) and the stage A diacritics tagger: a
-4.8 M-parameter character Transformer trained on Wikipedia and FineWeb-2, exported to
-Core ML and run from Swift (`chk-cli diacritics`). It restores 98.17 % of words on
-held-out Wikipedia and 96.82 % on informal text. That beats the dictionary baseline
-(95.81 / 92.98) but misses the Phase 1 targets of 99.0 / 97.5. The spec is
-`docs/PLAN.md`; results are in `docs/RESULTS.md`; every dataset, model and library
-with its licence is in `docs/LICENCES.md`.
+Status: **Phase 2 — menu-bar app, diacritics only.** `chk.app` restores diacritics in
+the selected text of the frontmost app when you press ⌃⌥D. Grammar (⌃⌥G) comes in Phase 3.
+The app uses the stage A tagger from Phase 1: a 4.8 M-parameter character Transformer
+trained on Wikipedia and FineWeb-2 and run through Core ML. The tagger restores 98.17 % of
+words on held-out Wikipedia and 96.82 % on informal text, against Phase 1 targets of 99.0
+and 97.5. The repo also holds the evaluation harness and eval sets (Phase 0). The spec is
+`docs/PLAN.md`, the design as built is in `docs/ARCHITECTURE.md`, and the per-app test
+matrix is `docs/APP-MATRIX.md`. Results are in `docs/RESULTS.md`, and every dataset,
+model and library with its licence is in `docs/LICENCES.md`.
+
+## The app (Phase 2)
+
+```sh
+make dev-cert      # once: a self-signed signing identity (asks for your login password)
+make install-app   # build, sign, replace ~/Applications/chk.app (needs models/diacritics/)
+make run-app       # start it; grant Accessibility when the onboarding window asks
+```
+
+- **Why `make dev-cert`.** macOS ties the Accessibility grant to the app's signature.
+  An ad-hoc build gets a new signature on every rebuild, and you would have to grant
+  Accessibility again each time. The self-signed "chk Local Dev" identity keeps the
+  signature the same across rebuilds. It does not need to be trusted; the password
+  prompt only lets codesign use the key without asking again. If System Settings shows
+  chk switched on but chk still asks for Accessibility, the entry is stale. Run
+  `make ax-reset` and grant again.
+- **What it does.** Select text and press ⌃⌥D. chk replaces the selection through
+  Accessibility where the app allows it, and through ⌘C/⌘V otherwise. It restores your
+  clipboard afterwards, byte for byte. chk refuses in these cases:
+  - secure input fields;
+  - password managers;
+  - terminals, where it shows a hint;
+  - selections longer than 2 000 characters.
+
+  The menu has the History window (before/after diff, "Copy original", "Wrong") and
+  Settings (shortcut, launch at login, idle unload of the model, opt-in eval log).
+- **Eval log.** It is off by default and stays on your Mac. `make own-evals` turns
+  it into the `diac-own-*` sets in `python/data/local/own/` (`docs/PLAN.md` §7.6).
+
+## Neovim
+
+In terminals ⌃⌥D does nothing, because a terminal's selection is not Neovim's visual
+selection and ⌘V would type into the shell. Use the filter mode instead.
+`chk-cli diacritics -` reads stdin and writes stdout byte for byte. On an error it
+passes the input through unchanged and exits 1. If chk.app is running, the filter goes
+through the app (about 30 ms); otherwise it loads the model itself (about 100 ms).
+`make install-app` links `chk-cli` into `~/.local/bin` if that directory exists.
+
+```lua
+-- e.g. with lazy.nvim: { dir = "~/chk/editor/nvim", config = function() require("chk").setup() end }
+vim.opt.runtimepath:append(vim.fn.expand("~/chk/editor/nvim"))
+require("chk").setup({ keys = { visual = "<leader>cd", normal = "<leader>cd" } })
+```
+
+- **Visual mode:** `<leader>cd` filters the selection, charwise (`v`) or linewise (`V`).
+- **Normal mode:** it filters the paragraph under the cursor.
+- **Undo:** one `u` reverts either.
+- **`:ChkDiacritics`:** does the same for a range.
+- **The filter command:** `setup{ cmd = ... }` picks it. The default is `chk-cli` on
+  `$PATH`, else the copy inside `~/Applications/chk.app`.
 
 ## Requirements
 
@@ -24,7 +75,7 @@ Apple-silicon Mac, macOS 27, Xcode / Swift 6.4, Homebrew, [uv](https://docs.astr
 make doctor          # disk, uv, Python 3.12, swift; lists missing data/models
 make fetch           # one-time downloads (network): Python env, datasets, m2scorer, Qwen3-1.7B-4bit
 make data            # build eval sets and the unigram dictionary (offline, deterministic)
-make verify          # ruff + pytest + swift build + swift test + doc reference check
+make verify          # ruff + pytest + swift build/test + nvim-test + filter-test + signing-test + doc reference check
 make eval-baselines  # baselines → python/runs/<date>-baselines/, table in docs/RESULTS.md (offline)
 make error-types     # GECCC error-type distribution (offline)
 make judge-calibrate # opt-in: calibrate the Claude judge (needs the Claude Code CLI, see below)
@@ -55,8 +106,9 @@ echo "text" | .build/release/chk-cli diacritics             # stdin when no word
 
 All three take `--model-dir` and `--compute-units all|cpu|cpu+gpu|cpu+ane` (the model
 ships with `cpu+gpu`). The model directory is `CHK_DIACRITICS_MODEL` if set, else
-`models/diacritics` found by walking up from the working directory; that lookup is
-for development, the app (Phase 2) loads from its bundle. Unknown options exit 1.
+`models/diacritics` found by walking up from the working directory, else the model inside
+the executable's own bundle or an installed `chk.app` (`~/Applications`, `/Applications`).
+The app's helper loads it from its bundle. Unknown options exit 1.
 
 `make help` lists all targets.
 
@@ -72,10 +124,20 @@ for development, the app (Phase 2) loads from its bundle. Unknown options exit 1
   `models/diacritics/diacritics.dict`, the class table and window settings
   `models/diacritics/diacritics.json`, the PyTorch checkpoint
   `models/diacritics/diacritics.pt` (parity only) and `models/diacritics/parity.json`.
-- `app/` — SwiftPM package: `ChkCore` (with `Diacritics/`: Core ML engine, decoder,
-  dictionary feature) and `chk-cli`; the app arrives in Phase 2.
-- `scripts/` — `fetch.sh`, `fetch-models.sh`, `doctor.sh`, `check_doc_refs.py`,
-  `diac-reproduce.sh`, `diac-parity.sh`.
+- `app/` — SwiftPM package, one directory per target under `app/Sources/`:
+  - `ChkCore` holds the pipeline, the history, the eval log and the relay, plus
+    `Diacritics/` with the Core ML engine, the decoder and the dictionary feature.
+  - `ChkTextIO` does the AX and clipboard capture and replace.
+  - `ChkInferenceXPC` and `chk-inference` are the XPC helper.
+  - `ChkApp` is the menu-bar app.
+  - `chk-cli` is the command-line tool.
+
+  `docs/ARCHITECTURE.md` describes the targets in detail.
+- `editor/nvim/` — the Neovim plugin and its headless tests.
+- `scripts/`:
+  - setup and checks: `fetch.sh`, `fetch-models.sh`, `doctor.sh`, `check_doc_refs.py`;
+  - the Phase 1 model chain: `diac-reproduce.sh`, `diac-parity.sh`;
+  - the app: `build-app.sh`, `dev-cert.sh`, `install-app.sh`, `filter-test.sh`.
 
 ## The LLM judge (dev-time only)
 

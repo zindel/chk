@@ -15,8 +15,9 @@ public final class DiacriticsEngine: Sendable {
     private let source: CoreMLLogitsSource
 
     /// `CHK_DIACRITICS_MODEL`, else `models/diacritics` of the checkout found from the working
-    /// directory or the executable, walking upwards. A development lookup: the app (Phase 2) loads
-    /// the model from its bundle resources instead.
+    /// directory or the executable, walking upwards, then the inference helper's resources of the bundle the executable
+    /// lives in (`chk.app/Contents/Helpers/chk-cli`), of `~/Applications/chk.app` or of `/Applications/chk.app`.
+    /// The app's own XPC helper loads the model from its bundle resources instead.
     public static func defaultModelDirectory() throws -> URL {
         let fm = FileManager.default
         if let env = ProcessInfo.processInfo.environment["CHK_DIACRITICS_MODEL"] {
@@ -26,23 +27,28 @@ public final class DiacriticsEngine: Sendable {
             }
             return dir
         }
+        let exeDir = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
+            .resolvingSymlinksInPath().deletingLastPathComponent()
         var candidates: [URL] = []
-        for start in [
-            URL(fileURLWithPath: fm.currentDirectoryPath),
-            URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent(),
-        ] {
+        for start in [URL(fileURLWithPath: fm.currentDirectoryPath), exeDir] {
             var dir = start
             for _ in 0..<8 {
                 candidates.append(dir.appendingPathComponent("models/diacritics"))
                 dir = dir.deletingLastPathComponent()
             }
         }
+        // An installed app carries the model in its inference helper (`make install-app`).
+        let helper = "XPCServices/io.github.zindel.chk.inference.xpc/Contents/Resources/diacritics"
+        candidates.append(exeDir.deletingLastPathComponent().appendingPathComponent(helper))  // chk.app/Contents/Helpers/chk-cli
+        for base in [fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications"), URL(fileURLWithPath: "/Applications")] {
+            candidates.append(base.appendingPathComponent("chk.app/Contents").appendingPathComponent(helper))
+        }
         if let hit = candidates.first(where: { fm.fileExists(atPath: $0.appendingPathComponent("diacritics.json").path) }) {
             return hit
         }
         throw DiacriticsError.modelNotFound(
             "no diacritics model found (looked for models/diacritics/diacritics.json upwards from the working directory; "
-                + "set CHK_DIACRITICS_MODEL or pass --model-dir; build it with `make diac-export`)")
+                + "or in an installed chk.app; set CHK_DIACRITICS_MODEL or pass --model-dir; build it with `make diac-export`)")
     }
 
     /// nil for a name that is not one of the settings.

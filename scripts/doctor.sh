@@ -3,6 +3,7 @@
 # Hard failures (exit 1): < 25 GB free, no uv, no Python 3.12, no swift.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+source scripts/keychain-lib.sh
 fail=0
 ok()   { printf '  ok    %s\n' "$*"; }
 bad()  { printf '  FAIL  %s\n' "$*"; fail=1; }
@@ -17,6 +18,27 @@ if command -v swift >/dev/null; then ok "$(swift --version 2>&1 | head -1)"; els
 claude_bin="${CHK_CLAUDE_BIN:-$(command -v claude || echo /opt/homebrew/bin/claude)}"  # same rule as chk.eval.judge
 if [[ -x "$claude_bin" ]]; then ok "claude CLI $("$claude_bin" --version 2>&1 | head -1) at $claude_bin (judge only)"; else note "claude CLI missing: make judge-calibrate unavailable"; fi
 if [[ -x python/.venv/bin/python ]]; then ok "python env: python/.venv ($(python/.venv/bin/python -V 2>&1))"; else note "python env missing: run make fetch (uv sync)"; fi
+
+echo "phase 2 app (make install-app)"
+app="$HOME/Applications/chk.app"
+if [[ -d "$app" ]]; then
+  if codesign -dv "$app" 2>&1 | grep -q 'Signature=adhoc'; then
+    app_leaf=""; ok "installed app is signed ad hoc: Accessibility is forgotten after every rebuild (make dev-cert)"
+  else
+    read -r app_leaf app_name <<<"$(signed_cert "$app")"
+    ok "installed app signed by \"${app_name:-?}\", leaf ${app_leaf:0:12}"
+  fi
+  kc_leaves=$(exact_hashes "$(login_kc)")
+  kc_n=$(echo -n "$kc_leaves" | grep -c . || true)
+  if [[ "$kc_n" -eq 0 ]]; then note "no \"chk Local Dev\" certificate in the login keychain (make dev-cert)";
+  elif [[ "$kc_n" -gt 1 ]]; then bad "$kc_n \"chk Local Dev\" certificates in the login keychain ($(echo "$kc_leaves" | short_leaves)): keep one in Keychain Access, then make ax-reset";
+  else
+    kc_leaf="$kc_leaves"
+    if [[ -n "${app_leaf:-}" && "$kc_leaf" == "$app_leaf" ]]; then ok "\"chk Local Dev\" in the login keychain matches the installed app (leaf ${kc_leaf:0:12})";
+    elif [[ -n "${app_leaf:-}" ]]; then note "\"chk Local Dev\" in the login keychain (leaf ${kc_leaf:0:12}) is NOT the one that signed the installed app: reinstall, then make ax-reset";
+    else note "\"chk Local Dev\" in the login keychain (leaf ${kc_leaf:0:12}); the installed app is not signed with it: make install-app"; fi
+  fi
+else note "chk.app is not installed (make install-app)"; fi
 
 size() { du -sh "$1" 2>/dev/null | cut -f1; }
 check() { # path label

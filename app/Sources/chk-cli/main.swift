@@ -2,7 +2,8 @@ import ChkCore
 import CoreML
 import Foundation
 
-// `chk-cli diacritics [text]`, `chk-cli diacritics-batch`, `chk-cli bench --stage a` (docs/PLAN.md §11, §12).
+// `chk-cli diacritics [text|-]`, `chk-cli diacritics-batch`, `chk-cli bench --stage a`, `chk-cli selftest-textio`
+// (docs/PLAN.md §11, §12).
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -63,8 +64,40 @@ func readStdin() -> String {
     String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
 }
 
-/// `chk-cli diacritics Zitra pojedeme` restores the words joined by one space; without arguments stdin.
-func runDiacritics(_ o: Options) {
+/// `chk-cli diacritics -`: the filter mode of the editor integrations. stdin → stdout: no newline added or removed,
+/// CRLF and a BOM kept, and when the restoration changes nothing the input bytes come back as they were (an NFD file
+/// is not silently normalised); when it does change something the whole text comes back in NFC. On any error the
+/// input goes to stdout unchanged, one line to stderr, exit 1. Fast path: the running app's relay socket
+/// (`CHK_NO_APP=1` skips it); else the model is loaded in this process.
+func runFilter(_ o: Options) async -> Never {
+    let input = FileHandle.standardInput.readDataToEndOfFile()
+    func giveUp(_ message: String) -> Never {
+        FileHandle.standardOutput.write(input)
+        FileHandle.standardError.write(Data(("chk-cli: " + message + "\n").utf8))
+        exit(1)
+    }
+    // Not `String(data:encoding:)`: it drops a leading U+FEFF.
+    guard let text = String(validating: input, as: UTF8.self) else { giveUp("input is not valid UTF-8") }
+    func finish(_ out: String) -> Never {
+        let unchanged = out.precomposedStringWithCanonicalMapping == text.precomposedStringWithCanonicalMapping
+        FileHandle.standardOutput.write(unchanged ? input : Data(out.utf8))
+        exit(0)
+    }
+    if ProcessInfo.processInfo.environment["CHK_NO_APP"] != "1", let out = try? RelayClient.diacritics(text) {
+        finish(out)
+    }
+    do {
+        let engine = InProcessEngine(modelDirectory: o.flags["model-dir"].map { URL(fileURLWithPath: $0) })
+        finish(try await Pipeline(engine: engine, maxCharacters: .max).diacritics(text).output)
+    } catch {
+        giveUp("\(error)")
+    }
+}
+
+/// `chk-cli diacritics Zitra pojedeme` restores the words joined by one space; `diacritics -` is the filter mode;
+/// without arguments stdin (a trailing newline is not added).
+func runDiacritics(_ o: Options) async {
+    if o.positional == ["-"] { await runFilter(o) }
     let engine = loadEngine(o)
     let text = o.positional.isEmpty ? readStdin() : o.positional.joined(separator: " ")
     do {
@@ -249,9 +282,10 @@ func runBench(_ o: Options) {
 let args = Array(CommandLine.arguments.dropFirst())
 let rest = Array(args.dropFirst())
 switch args.first {
-case "diacritics": runDiacritics(Options(rest, values: engineFlags))
+case "diacritics": await runDiacritics(Options(rest, values: engineFlags))
 case "diacritics-batch": runBatch(Options(rest, values: engineFlags.union(["in", "out"])))
+case "selftest-textio": await runSelftest(Options(rest, values: ["path"], switches: ["allow-keystrokes"]))
 case "bench": runBench(Options(rest, values: engineFlags.union(["stage", "runs", "json"])))
 case "--version", nil: print(ChkVersion.current.description)
-default: fail("usage: chk-cli diacritics [text...] | diacritics-batch --in F --out F | bench --stage a [--runs N] [--json F]")
+default: fail("usage: chk-cli diacritics [text...|-] | selftest-textio --path ax|clipboard [--allow-keystrokes] | diacritics-batch --in F --out F | bench --stage a [--runs N] [--json F]")
 }

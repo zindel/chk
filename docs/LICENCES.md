@@ -80,8 +80,10 @@ Gemma and Llama are fallbacks/skipped; read their full terms before any use.
 | Core ML (Apple system framework) | macOS 27 | part of macOS | runs the stage A model in Swift | system, not bundled |
 | mlx-swift (Phase 3) | 0.33.0 | MIT | stage B runtime | yes |
 | mlx-swift-lm (Phase 3) | 3.33.0 | MIT | LLM loading and generation | yes |
-| KeyboardShortcuts (Phase 2) | 3.1.0 | MIT | hotkeys | yes |
-| GRDB.swift (Phase 2) | 7.12.0 | MIT | history store | yes |
+| AppKit, SwiftUI, ApplicationServices (Accessibility), Carbon (`RegisterEventHotKey`), ServiceManagement, XPC (Apple system frameworks, Phase 2) | macOS 27 | part of macOS | menu-bar app, text capture and replace, hotkey, login item, helper process | system, not bundled |
+| KeyboardShortcuts | 3.1.0 | MIT | was planned for the hotkeys; **not used**: Phase 2 calls Carbon directly and has its own shortcut recorder | no |
+| GRDB.swift | 7.12.0 | MIT | was planned for the history store; **not used**: the history and the eval log are JSON files | no |
+| Neovim (Phase 2) | 0.9.4 (Homebrew) | Apache-2.0 (Vim-derived parts: Vim licence) | runs the headless tests of `editor/nvim/`; the plugin is our own MIT code | no, user's editor |
 | Claude Code CLI (`claude -p`) | 2.1.312 | proprietary, the user's own subscription | dev-time judge only, opt-in | never bundled or called by the app |
 
 The judge runs the user's unmodified Claude Code binary with their own subscription,

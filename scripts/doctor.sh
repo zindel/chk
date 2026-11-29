@@ -23,7 +23,10 @@ check() { # path label
   if [[ -e "$1" ]]; then ok "$2 ($(size "$1"))"; else note "$2 missing: $1"; fi
 }
 echo "raw data (make fetch)"
-check python/data/raw/wikipedia-cs/train-00001-of-00004.parquet "Czech Wikipedia shard"
+for n in 0 1 2 3; do
+  check "python/data/raw/wikipedia-cs/train-0000$n-of-00004.parquet" "Czech Wikipedia shard $n"
+done
+check python/data/raw/fineweb2-ces/test-000_00000.parquet "FineWeb-2 ces_Latn"
 check python/data/raw/geccc/geccc.zip "GECCC"
 check python/data/raw/akces-gec/AKCES-GEC.zip "AKCES-GEC"
 check python/data/raw/m2scorer-py3 "m2scorer (py3 port)"
@@ -37,4 +40,12 @@ for s in python/data/eval/diac-wiki-test python/data/eval/gec-noop-wiki python/d
   elif [[ -e "$s.tsv" ]]; then ok "$(basename "$s") ($(wc -l < "$s.tsv" | tr -d ' ') entries)";
   else note "$(basename "$s") not built"; fi
 done
+echo "phase 1 diacritics (make data diac-dict diac-reproduce diac-export)"
+check python/data/dict/diacritics.dict "runtime dictionary"
+for d in diac-train2 diac-train3; do
+  check "python/data/local/$d/summary.json" "training text $d"
+done
+if [[ -f models/diacritics/diacritics.json ]]; then
+  ok "models/diacritics $(python3 -c "import json;t=json.load(open('models/diacritics/diacritics.json'));print(t['version'], t['precision'], 'sha256', t['sha256'][:12])") ($(size models/diacritics))"
+else note "models/diacritics missing: make diac-export CKPT=..."; fi
 exit $fail

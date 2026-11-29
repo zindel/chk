@@ -7,6 +7,7 @@ in `python/runs/` and in git. Methods and metric definitions: `docs/PLAN.md` §7
 | date | milestone | diac-wiki-test word acc | diac-informal-test word acc | GECCC dev F0.5 (m2scorer) | no-op acc | notes |
 |---|---|---|---|---|---|---|
 | 2026-11-28 | Phase 0 baselines | identity 52.80, dictionary **95.81**, Qwen3-1.7B 0-shot 54.20 | 54.19 / **92.98** / 56.46 | Qwen3-1.7B 0-shot 37.38, 3-shot 37.38 | 69.2 / 67.5 | Qwen diacritics: 73–82 % of outputs unchanged; 0-shot GEC echoes the prompt on 80 % (stripped before scoring) |
+| 2026-11-29 | Phase 1 diacritics tagger (4.81 M, fp32 Core ML) | **98.17** (target 99.0) | **96.82** (target 97.5) | — | — | **accepted as stage A v1, accuracy targets missed**; parity 2024/2024, p95 63 ms / 2 000 chars (≤ 100), model + dictionary 30.05 MB (≤ 32); correct input left unchanged in 98.8 / 98.6 % of sentences |
 
 ### How to read the Phase 0 numbers
 
@@ -26,6 +27,22 @@ in `python/runs/` and in git. Methods and metric definitions: `docs/PLAN.md` §7
   17.3 %), so judge scores are informational only. Truth is exact M2 matching, which
   penalises valid alternative corrections, so agreement is a lower bound; the weak
   scale is under-correction. Next step: revise the rubric and re-calibrate with Sonnet.
+
+### How to read the Phase 1 numbers
+
+- **Diacritics tagger.** Both test sets miss the target: wiki by 0.83 points, informal
+  by 0.68. The tagger beats the dictionary by 2.4 and 3.8 points. Errors concentrate on
+  rare words and names (43 % of wiki errors) and on case endings that need context. The
+  generated block below holds the probes. Already-correct input stays unchanged in
+  98.8 % (wiki) and 98.6 % (informal) of sentences, and the tagger changes no character
+  outside the diacritic variants.
+- **Delivery checks** come from `make diac-parity` and `make bench-a` and are not in a
+  generated block. Python Core ML vs PyTorch and Swift vs Python Core ML are 2 024 of
+  2 024 identical. Bench p95 is 63 ms for 2 000 characters (cpu+gpu, warm cache, idle
+  GPU). The compiled model is 23.5 MB; with the dictionary and table the shipped files
+  are 30.05 MB, within the ≤ 32 MB budget.
+- **Decision.** Accepted as stage A v1 with the misses recorded; the targets stay, and
+  the improvements are tabled in `docs/PLAN.md` §5.1.
 
 <!-- baselines:begin -->
 ### Baselines — 2026-11-28 (run `python/runs/2026-11-28-baselines`, 891 s wall)
@@ -157,3 +174,37 @@ Judge: `claude -p --model sonnet`, flag = score < 2. 100 GECCC dev items ({'gold
 
 Overall disagreement 17.3 % (limit 15 %) → judge **NOT trusted**. Strict reading (flag only score 0): 71.4 % agreement. Gold corrections scored meaning-preserved 2 on 94 % of items. Truth comes from exact M2 edit matching, so valid alternative corrections count against the judge: agreement is a lower bound.
 <!-- judge-calibration-sonnet:end -->
+
+<!-- diacritics:begin -->
+### Diacritics tagger — 2026-11-29 (run `python/runs/2026-11-29-diac-eval`, checkpoint step 16500, 4.81 M parameters, `python/runs/2026-11-29-diac-dict-decay/best.pt` sha256 `3a5c3ba51906`)
+
+**Restoration of fully stripped input** (word acc / alpha-word acc / CER / sentence exact, %)
+
+| set | system | sentences | word acc | alpha-word acc | CER | sentence exact |
+|---|---|---|---|---|---|---|
+| diac-wiki-test | (a) identity | 5000 | 52.80 | 50.58 | 10.23 | 0.00 |
+| diac-wiki-test | (b) unigram dictionary | 5000 | 95.81 | 95.63 | 0.76 | 55.40 |
+| diac-wiki-test | **tagger** | 5000 | 98.17 | 98.08 | 0.31 | 76.74 |
+| diac-informal-test | (a) identity | 1000 | 54.19 | 53.18 | 10.67 | 0.00 |
+| diac-informal-test | (b) unigram dictionary | 1000 | 92.98 | 92.83 | 1.58 | 43.30 |
+| diac-informal-test | **tagger** | 1000 | 96.82 | 96.75 | 0.65 | 67.90 |
+
+**Preservation, mixed input and case probes** (word acc %, tagger unless marked dict)
+
+| set | correct input: sentences unchanged | words changed | 50 % chars stripped | (no restoration) | 50 % words stripped | (dict) | ALL CAPS | (dict) | lower case | (dict) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| diac-wiki-test | 98.82 | 0.08 | 98.75 | 71.38 | 98.77 | 97.51 | 98.00 | 95.88 | 97.98 | 95.88 |
+| diac-informal-test | 98.60 | 0.11 | 97.85 | 73.27 | 97.86 | 95.97 | 96.56 | 93.03 | 96.61 | 93.03 |
+
+**Noise probe** (every sentence gets an e-mail, URL, emoji, time, phone number, hashtag and @handle appended)
+
+| set | word acc | non-variant chars changed | noise tokens intact % | whole suffix intact % | non-variant chars changed (plain set) |
+|---|---|---|---|---|---|
+| diac-wiki-test | 99.14 | 0 | 99.70 | 99.70 | 0 |
+| diac-informal-test | 98.60 | 0 | 100.00 | 100.00 | 0 |
+
+Hardest confusions on diac-wiki-test (gold→predicted, count): `í->i` 233, `á->a` 219, `a->á` 141, `ů->u` 131, `i->í` 110, `é->e` 72, `š->s` 71, `u->ů` 68.
+Hardest confusions on diac-informal-test (gold→predicted, count): `á->a` 82, `í->i` 60, `i->í` 48, `a->á` 38, `š->s` 24, `ě->é` 23, `é->ě` 21, `ů->u` 21.
+
+Tagger speed in this harness (PyTorch MPS, batches of 64 windows, slowest of the sets): 75263 chars/s.
+<!-- diacritics:end -->

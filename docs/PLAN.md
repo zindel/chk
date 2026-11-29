@@ -276,6 +276,19 @@ Timing constants are per-app overrides in a small table (bundle id → delays, s
   Czech Wikipedia set) report 98.71 % alpha-word accuracy for the BiLSTM alone and
   99.06 % with a language model; lexicon baseline 95.90 %. Our test split differs, so
   the comparison is indicative only.
+- **Stage A future improvements (backlog, not scheduled).** v1 (Phase 1) restores
+  98.17 % (wiki) and 96.82 % (informal); the targets above stay. The gains and costs
+  below are estimates from 2026-11-29, not measurements:
+  - **B — more unique text, same model, one overnight run** (8–10 h on power): expected
+    +0.3–0.6 points (≈ 98.5 / 97.2), so still short of 99.0. Cheapest lever.
+  - **C — bigger model** (≈ 15–20 h training): fits size and latency only in fp16 on
+    the ANE, and fp16 fails the byte-identical parity bar (99.0–99.75 % measured), so
+    parity must be redefined first (e.g. word-level agreement or accuracy-equivalence).
+  - **D — word-level LM rescoring** (the published route to ≈ 99 %, Náplava et al.
+    2018): +10–30 MB and ≈ 2–3 days of Swift work, and it breaks the 32 MB budget.
+  - **Decide with real use:** once the eval log (§7.6) holds ≥ 600 accepted diacritics
+    records, measure v1 on `diac-own-test` and pick from B–D by the errors users
+    actually hit.
 
 ### 5.2 Stage B — grammar LLM
 
@@ -782,7 +795,13 @@ tagger trained on M1, Core ML export, Swift `DiacriticsEngine`, `chk-cli diacrit
 Acceptance: word accuracy ≥ 99.0 % wiki-test, ≥ 97.5 % on `diac-informal-test` (`diac-own-test` once the eval log
 has ≥ 600 accepted records, §7.6) (beats baseline (b) by
 ≥ 3 points, baseline (c) documented); Core ML == PyTorch on ≥ 99.9 % of test sentences;
-`chk-cli bench --stage a` p95 ≤ 100 ms for 2 000 chars; model ≤ 30 MB.
+`chk-cli bench --stage a` p95 ≤ 100 ms for 2 000 chars; model + dictionary + class
+table ≤ 32 MB (was "model ≤ 30 MB"; raised 2026-11-29 when the dictionary became a
+model input).
+
+Outcome (2026-11-29): accepted as stage A v1 with both accuracy targets missed
+(98.17 / 96.82); every other check passes. See §15 and §5.1, "Stage A future
+improvements".
 
 Teaching: supervised data from free supervision, char models, train/val/test
 discipline, export and parity testing, latency benchmarking.
@@ -950,3 +969,47 @@ Phase 0 outcomes (2026-11-28; numbers in `docs/RESULTS.md`):
   `docs/LICENCES.md`.
 - **Prompt for Phase 3.** Zero-shot and 3-shot tie (F0.5 37.4); zero-shot echoes the
   prompt scaffold in 80 % of outputs, 3-shot never → 3-shot format is the base.
+
+Phase 1 outcomes (2026-11-29; numbers in `docs/RESULTS.md`):
+
+- **Accuracy targets missed.** The shipped tagger restores 98.17 % of words on
+  `diac-wiki-test` and 96.82 % on `diac-informal-test` (targets 99.0 / 97.5; dictionary
+  baseline 95.81 / 92.98, so the "+3 points over (b)" condition holds on informal and
+  misses by 0.64 on wiki). The targets stay as they are. **Decision (user,
+  2026-11-29): accepted as stage A v1 with the miss recorded**; improvements are
+  tabled in §5.1, "Stage A future improvements".
+- **Size budget raised to ≤ 32 MB** for model + dictionary + class table (user,
+  2026-11-29): size matters little, and the dictionary is part of the model's input.
+- **Other acceptance checks pass.** Core ML == PyTorch and Swift == Core ML on 2 024 of
+  2 024 test texts. `chk-cli bench --stage a` gives p95 63 ms for 2 000 characters.
+  The compiled model is 23.5 MB; with the dictionary and table the shipped files are
+  30.05 MB, within the 32 MB budget.
+- **Architecture.** 6-layer character Transformer, d=256, 4.81 M parameters, ALiBi
+  relative positions instead of learned absolute ones (learned positions were +8.6 points
+  of validation position accuracy behind after 500 steps). Masked 4-class output (keep,
+  acute, caron, ring) and a per-character dictionary feature: the stripped word's best
+  variant class, confidence and count bucket from the runtime dictionary
+  `diacritics.dict`. The dictionary is built from Wikipedia shard 1 train articles, and
+  10 % of words have the feature dropped in training. The feature, together with
+  the extra Wikipedia shards it trained on, raised wiki dev from ≈ 95 % to ≈ 98 %.
+- **fp32, not fp16.** The plan said fp16 Core ML; fp16 reached only 99.0–99.75 %
+  parity, so the model ships fp32 on `cpu+gpu` (fp32 does not use the ANE) and still
+  meets the latency budget.
+- **Training is a three-stage chain** (`make diac-reproduce`,
+  `scripts/diac-reproduce.sh`, ≈ 7 h on the M1 Air). First, an ALiBi base is trained
+  from scratch on Wikipedia shard 1 + FineWeb-2 (15 000 steps, constant lr). Second, a
+  warm start adds the dictionary feature, trained on shards 0/2/3 + FineWeb-2, whose
+  text the dictionary has not seen (12 000 steps). Third, a cosine decay runs over
+  4 500 steps. The original runs did not record their arguments; their `args.json`
+  files are reconstructions, and MPS training is not bit-reproducible.
+- **Measured and dropped.**
+  - Dictionary-constrained word rescoring: +0.0–0.04 points on dev, on top of the
+    dictionary feature.
+  - Copy/free policy for already-accented characters: identical scores. Characters
+    the user accented are always kept.
+  - A training curriculum (short windows, dropout ramps): not needed once ALiBi was in.
+- **Where the remaining errors are** (`make diac-errors`). Rare words, names and foreign
+  words make up 43 % of the wiki-test errors. Case endings and other context-dependent
+  forms make up most of the rest. Words absent from the dictionary are restored at
+  81 %, words seen ≥ 10 000 times at 99.65 %.
+- **Levers left** are tabled, not scheduled: §5.1, "Stage A future improvements".

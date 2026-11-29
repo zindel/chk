@@ -8,10 +8,11 @@ on the article id, so adding more Wikipedia shards later never moves an article 
 import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Iterator
+from pathlib import Path
 
 import pyarrow.parquet as pq
 
-from chk.data.czech import CZECH_DIACRITIC_LETTERS, CZECH_LETTERS, LETTER_RE, strip_diacritics, words
+from chk.data.czech import letter_stats, strip_diacritics, words
 from chk.data.jsonl import write_jsonl
 from chk.data.sentences import split_sentences
 from chk.paths import DICT_DIR, EVAL, RAW
@@ -32,18 +33,17 @@ def good_sentence(s: str) -> bool:
         return False
     if len(s.split()) < 6 or "http" in s or "|" in s or "=" in s:
         return False
-    letters = LETTER_RE.findall(s)
-    if len(letters) < 0.75 * len(s.replace(" ", "")):
+    n_letters, czech, diac = letter_stats(s)
+    if n_letters < 0.75 * len(s.replace(" ", "")):
         return False
-    czech = sum(c.lower() in CZECH_LETTERS for c in letters)
-    if czech < 0.99 * len(letters):  # any other script / foreign diacritics → not "mostly Czech"
+    if czech < 0.99 * n_letters:  # any other script / foreign diacritics → not "mostly Czech"
         return False
-    diac = sum(c in CZECH_DIACRITIC_LETTERS for c in letters)
-    return diac >= 0.05 * len(letters)
+    return diac >= 0.05 * n_letters
 
 
-def iter_articles() -> Iterator[tuple[str, str, str]]:
-    pf = pq.ParquetFile(WIKI_PARQUET)
+def iter_articles(parquet: Path = WIKI_PARQUET) -> Iterator[tuple[str, str, str]]:
+    """(id, title, text) of every article of one parquet shard."""
+    pf = pq.ParquetFile(parquet)
     for batch in pf.iter_batches(batch_size=2000, columns=["id", "title", "text"]):
         for r in batch.to_pylist():
             yield r["id"], r["title"], r["text"]

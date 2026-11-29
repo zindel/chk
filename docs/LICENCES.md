@@ -29,10 +29,10 @@ changed these:
 
 | Name | Version checked | Licence | Source checked | Use in chk | Ship | Train |
 |---|---|---|---|---|---|---|
-| Czech Wikipedia (HF `wikimedia/wikipedia`, `20231101.cs`) | rev `b04c8d1c`, parquet shard 1 of 4 | CC BY-SA 4.0 + GFDL (Wikimedia dump terms; HF tags `cc-by-sa-3.0`, `gfdl`) | huggingface.co/datasets/wikimedia/wikipedia, dumps.wikimedia.org/legal.html | `diac-wiki-dev/test`, `gec-noop-wiki` (committed, see `python/data/eval/ATTRIBUTION.txt`), unigram dictionary, Phase 1 training text | small derived sets with attribution, share-alike | yes, with attribution |
+| Czech Wikipedia (HF `wikimedia/wikipedia`, `20231101.cs`) | rev `b04c8d1c`, parquet shards 0–3 of 4 (eval sets and dictionary: shard 1 only) | CC BY-SA 4.0 + GFDL (Wikimedia dump terms; HF tags `cc-by-sa-3.0`, `gfdl`) | huggingface.co/datasets/wikimedia/wikipedia, dumps.wikimedia.org/legal.html | `diac-wiki-dev/test`, `gec-noop-wiki` (committed, see `python/data/eval/ATTRIBUTION.txt`), unigram and runtime dictionary (shard 1 train articles), diacritics tagger training text (train articles of shards 0–3) | small derived sets with attribution, share-alike; the runtime dictionary `diacritics.dict` ships with the model | yes, with attribution |
 | ParCzech 4.0 | LINDAT 11234/1-5360 (2024-01-31) | CC0 1.0 | LINDAT | planned formal-register text (Phase 1) | yes | yes |
 | Czech Wikisource (HF `wikimedia/wikisource`) | sha `f31a033f` | CC BY-SA + GFDL | HF | optional diacritics text (filter old orthography) | with attribution | yes |
-| FineWeb-2 `ces_Latn` | sha `af9c1333` | ODC-By 1.0 for the dataset; page texts from Common Crawl, rights not cleared | HF card | optional web-register training subset | n/a | yes, with documented upstream risk |
+| FineWeb-2 `ces_Latn` | sha `af9c1333`, file `data/ces_Latn/test/000_00000.parquet` (45.8 MB, 28 051 documents; FineWeb's own test split, not one of ours) | ODC-By 1.0 for the dataset; page texts from Common Crawl, rights not cleared | HF card | web-register training text of the diacritics tagger (24 % and 31 % of the two training corpora), minus novinky.cz / seznam / facebook domains | no text ships; the weights trained on it do | yes, with documented upstream risk |
 | HPLT 2.0 cleaned (Czech) | sha `d1324a52` | CC0 for the packaging; text not owned by HPLT; notice-and-takedown | HF card | alternative to FineWeb-2 | n/a | yes, same upstream risk |
 | OpenSubtitles (OPUS) | sha `6a1ddce6` | unknown | HF card | not used | no | **no** |
 | CNC / SYN | LINDAT 11234/1-4635 | CNC licence, non-redistributable | LINDAT | not used | no | **no** |
@@ -77,6 +77,7 @@ Gemma and Llama are fallbacks/skipped; read their full terms before any use.
 | ERRANT / errant_czech | 3.0.2 / — | MIT | reference only (GECCC's edit types come from errant_czech) | — |
 | uv, ruff, pytest | 0.13.10, 0.17.6, 9.2.0 | MIT (uv: MIT or Apache-2.0) | tooling | dev only |
 | torch, coremltools (Phase 1) | 2.15.0, 9.0 | BSD-style, BSD | stage A training and export | dev only |
+| Core ML (Apple system framework) | macOS 27 | part of macOS | runs the stage A model in Swift | system, not bundled |
 | mlx-swift (Phase 3) | 0.33.0 | MIT | stage B runtime | yes |
 | mlx-swift-lm (Phase 3) | 3.33.0 | MIT | LLM loading and generation | yes |
 | KeyboardShortcuts (Phase 2) | 3.1.0 | MIT | hotkeys | yes |
@@ -96,6 +97,12 @@ API-key auth would be the route for anything beyond personal use.
 | Eval-only data | GECCC, AKCES-GEC | AKCES-GEC, held-out GECCC test |
 | Weights licence | Apache-2.0 + Wikipedia CC BY-SA attribution | CC BY-NC-SA 4.0 (GECCC is BY-SA, but its AKCES/Merlin parts are NC upstream) |
 | Status | Phase 4 | decided after Track S results (`docs/PLAN.md` §15) |
+
+The Phase 1 diacritics tagger is a Track S model: its training text is the train
+articles of Wikipedia shards 0–3 plus the FineWeb-2 file above, its dictionary input
+comes from Wikipedia shard 1 train articles, and no GECCC, AKCES or Náplava text
+entered it. `models/diacritics/diacritics.json` records "Apache-2.0; trained on Czech
+Wikipedia (CC BY-SA 4.0, attribution) and FineWeb-2 ces_Latn (ODC-By 1.0)".
 
 `models/manifest.json` (Phase 3+) carries a `licence` field per artefact; the release
 script refuses an NC manifest for the default model.

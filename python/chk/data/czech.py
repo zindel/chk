@@ -23,6 +23,19 @@ AMBIGUOUS_BASE = frozenset(VARIANTS) | frozenset(k.upper() for k in VARIANTS)
 LETTER_RE = re.compile(r"[^\W\d_]")
 WORD_RE = re.compile(r"[^\W\d_]+")
 CZECH_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyz") | {c.lower() for c in CZECH_DIACRITIC_LETTERS}
+
+
+def letter_stats(s: str) -> tuple[int, int, int]:
+    """(letters, Czech-alphabet letters, letters carrying a Czech mark) of `s`; shared by the
+    "mostly Czech" filters of the eval sentences and of the training paragraphs."""
+    letters = LETTER_RE.findall(s)
+    return (
+        len(letters),
+        sum(c.lower() in CZECH_LETTERS for c in letters),
+        sum(c in CZECH_DIACRITIC_LETTERS for c in letters),
+    )
+
+
 _TOKEN_RE = re.compile(r"\w+|[^\w\s]")
 
 

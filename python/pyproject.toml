@@ -5,11 +5,13 @@ description = "chk: Czech diacritics + grammar — data, eval, training (dev-onl
 requires-python = ">=3.12,<3.13"
 license = { text = "MIT" }
 dependencies = [
+  "coremltools==9.0",
   "mlx",
   "mlx-lm>=0.32.2",  # batch_generate(return_token_ids=...), enable_thinking chat templates
   "pyarrow",
   "rapidfuzz",
   "sacrebleu",
+  "torch==2.15.0",
 ]
 
 [dependency-groups]

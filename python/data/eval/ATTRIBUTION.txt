@@ -1,0 +1,20 @@
+Attribution for the committed evaluation sets in this directory
+================================================================
+
+diac-wiki-test.jsonl, diac-wiki-dev.jsonl, gec-noop-wiki.jsonl
+  Sentences extracted from Czech Wikipedia (HF dataset wikimedia/wikipedia, config
+  20231101.cs, revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa, parquet shard 1 of 4).
+  Wikipedia text is (c) its contributors, licensed under CC BY-SA 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/) and GFDL; per-article authorship is in
+  the page history at the URL https://cs.wikipedia.org/wiki/<title> (the `title` and
+  `article_id` fields identify the source article). Changes: sentence-split, filtered,
+  whitespace-normalised (no-break spaces -> spaces); the `input` field has Czech
+  diacritics removed. These files are redistributed under CC BY-SA 4.0.
+
+guardrail-adversarial.jsonl
+  Hand-written for the chk project (MIT licence, same as the repository); contains no
+  third-party text.
+
+Not committed (generated locally by `make data` into the gitignored python/data/local/):
+  everything derived from GECCC (CC BY-SA 4.0 per LINDAT, upstream parts non-commercial)
+  and AKCES-GEC (CC BY-NC-SA 4.0).

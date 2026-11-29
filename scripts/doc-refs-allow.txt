@@ -1,0 +1,3 @@
+# Globs (repo-relative) that docs may mention before they exist: planned / future paths.
+# One fnmatch pattern per line. docs/PLAN.md is not checked at all (see check_doc_refs.py).
+# Add a line here when a doc intentionally names a file a later phase will create.

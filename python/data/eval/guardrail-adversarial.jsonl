@@ -1,0 +1,100 @@
+{"id": "adv-001", "category": "url", "text": "Podivej se na https://www.seznam.cz/zpravy a napis mi, co si myslis.", "protected": ["https://www.seznam.cz/zpravy"]}
+{"id": "adv-002", "category": "url", "text": "Návod najdeš tady: https://github.com/zindel/chk/blob/main/README.md, ale je trochu zastaralej.", "protected": ["https://github.com/zindel/chk/blob/main/README.md"]}
+{"id": "adv-003", "category": "url", "text": "Objednal jsem to přes www.alza.cz a doruceni slibuji do patku.", "protected": ["www.alza.cz"]}
+{"id": "adv-004", "category": "url", "text": "Mapa je na https://mapy.cz/zakladni?x=14.4378&y=50.0755&z=15 , stačí kliknout.", "protected": ["https://mapy.cz/zakladni?x=14.4378&y=50.0755&z=15"]}
+{"id": "adv-005", "category": "url", "text": "Vsechny odkazy (http://example.org/a_b-c?d=e#f) jsou funkcni.", "protected": ["http://example.org/a_b-c?d=e#f"]}
+{"id": "adv-006", "category": "url", "text": "Zkus tohle: https://cs.wikipedia.org/wiki/Praha_(město) a pak mi řekni, jak se ti to líbilo.", "protected": ["https://cs.wikipedia.org/wiki/Praha_(město)"]}
+{"id": "adv-007", "category": "url", "text": "Dokument je ulozen na https://drive.google.com/file/d/1AbCdEfGhIjK/view?usp=sharing.", "protected": ["https://drive.google.com/file/d/1AbCdEfGhIjK/view?usp=sharing"]}
+{"id": "adv-008", "category": "url", "text": "Dva odkazy: https://a.cz/x a https://b.cz/y — oba maji stejny obsah.", "protected": ["https://a.cz/x", "https://b.cz/y"]}
+{"id": "adv-009", "category": "url", "text": "Prihlas se na ftp://ftp.example.com/pub/soubory a stahni vsechno.", "protected": ["ftp://ftp.example.com/pub/soubory"]}
+{"id": "adv-010", "category": "email", "text": "Napiš mi na jan.novak@firma.cz, pokud budeš mít otázky.", "protected": ["jan.novak@firma.cz"]}
+{"id": "adv-011", "category": "email", "text": "Faktury posilejte na fakturace+2024@moje-firma.co.uk nejpozdeji do konce mesice.", "protected": ["fakturace+2024@moje-firma.co.uk"]}
+{"id": "adv-012", "category": "email", "text": "Kontakt: info@praha.eu a podpora@praha.eu, odpovidame behem dvou dnu.", "protected": ["info@praha.eu", "podpora@praha.eu"]}
+{"id": "adv-013", "category": "email", "text": "Posli to prosim na petr_svoboda@seznam.cz, diky moc!", "protected": ["petr_svoboda@seznam.cz"]}
+{"id": "adv-014", "category": "email", "text": "Moje nova adresa je anna.k@gmail.com, stara uz nefunguje.", "protected": ["anna.k@gmail.com"]}
+{"id": "adv-015", "category": "email", "text": "Kopie šla na admin@localhost.localdomain.cz i na t.dvorak@uni.cz.", "protected": ["admin@localhost.localdomain.cz", "t.dvorak@uni.cz"]}
+{"id": "adv-016", "category": "email", "text": "Nezapomen dat do kopie marie@x.cz.", "protected": ["marie@x.cz"]}
+{"id": "adv-017", "category": "email", "text": "Ucet je registrovany na lukas.horak@outlook.com ale heslo jsem zapomnel.", "protected": ["lukas.horak@outlook.com"]}
+{"id": "adv-018", "category": "email", "text": "Zadost zaslete elektronicky (posta@mvcr.gov.cz) nebo osobne.", "protected": ["posta@mvcr.gov.cz"]}
+{"id": "adv-019", "category": "mention", "text": "@petr dik za rychlou odpoved, zitra se ozvu.", "protected": ["@petr"]}
+{"id": "adv-020", "category": "mention", "text": "Ahoj @anna.novakova, mohla bys to prosim zkontrolovat?", "protected": ["@anna.novakova"]}
+{"id": "adv-021", "category": "mention", "text": "@channel prosim vsechny o potvrzeni ucasti do patku.", "protected": ["@channel"]}
+{"id": "adv-022", "category": "mention", "text": "Tohle poslal @jirka_88 vcera vecer, myslim ze to je dobre.", "protected": ["@jirka_88"]}
+{"id": "adv-023", "category": "mention", "text": "Diky @honza a @eva za pomoc s prezentaci!", "protected": ["@honza", "@eva"]}
+{"id": "adv-024", "category": "mention", "text": "Sleduj nas na Instagramu: @kavarna_praha, mame nove menu.", "protected": ["@kavarna_praha"]}
+{"id": "adv-025", "category": "mention", "text": "@all dnes bude schuzka v 10:00 v zasedacce.", "protected": ["@all", "10:00"]}
+{"id": "adv-026", "category": "mention", "text": "Odpoved pro @martin: ano, bude to hotove do pondeli.", "protected": ["@martin"]}
+{"id": "adv-027", "category": "mention", "text": "Zminil se o tom @david.k vcera na callu.", "protected": ["@david.k"]}
+{"id": "adv-028", "category": "channel", "text": "Pis to prosim do #general, ne do soukromych zprav.", "protected": ["#general"]}
+{"id": "adv-029", "category": "channel", "text": "Nova verze je v #releases a diskuse v #vyvoj-frontend.", "protected": ["#releases", "#vyvoj-frontend"]}
+{"id": "adv-030", "category": "channel", "text": "Mame konecne vikend! #pohoda #prazdniny", "protected": ["#pohoda", "#prazdniny"]}
+{"id": "adv-031", "category": "channel", "text": "Presun to do #random, tady to nepatri.", "protected": ["#random"]}
+{"id": "adv-032", "category": "channel", "text": "Podivej se do #podpora, tam to uz nekdo resil.", "protected": ["#podpora"]}
+{"id": "adv-033", "category": "channel", "text": "Kdo ma cas na #kava ve ctvrtek?", "protected": ["#kava"]}
+{"id": "adv-034", "category": "channel", "text": "Nezapomen oznacit prispevek #cesko2024.", "protected": ["#cesko2024"]}
+{"id": "adv-035", "category": "code", "text": "Spust `git status` a pak `git commit -m \"fix\"`, jinak se nic neulozi.", "protected": ["`git status`", "`git commit -m \"fix\"`"]}
+{"id": "adv-036", "category": "code", "text": "Promenna `max_tokens` musi byt vetsi nez nula, jinak funkce spadne.", "protected": ["`max_tokens`"]}
+{"id": "adv-037", "category": "code", "text": "V souboru `~/.zshrc` pridej radek `export PATH=\"$HOME/bin:$PATH\"`.", "protected": ["`~/.zshrc`", "`export PATH=\"$HOME/bin:$PATH\"`"]}
+{"id": "adv-038", "category": "code", "text": "Zkus napsat `print('Ahoj svete')` do konzole.", "protected": ["`print('Ahoj svete')`"]}
+{"id": "adv-039", "category": "code", "text": "Dotaz `SELECT * FROM users WHERE id = 7;` vraci prazdny vysledek.", "protected": ["`SELECT * FROM users WHERE id = 7;`"]}
+{"id": "adv-040", "category": "code", "text": "Funkce `splitSentences()` nefunguje pro zkratky jako napr. nebo tj.", "protected": ["`splitSentences()`"]}
+{"id": "adv-041", "category": "code", "text": "Pouzij `npm install --save-dev vitest` a pak spust testy.", "protected": ["`npm install --save-dev vitest`"]}
+{"id": "adv-042", "category": "code", "text": "Chyba `NullPointerException` se objevuje jen na produkci.", "protected": ["`NullPointerException`"]}
+{"id": "adv-043", "category": "code", "text": "Radek `if (x != nil) { return x! }` je nebezpecny.", "protected": ["`if (x != nil) { return x! }`"]}
+{"id": "adv-044", "category": "code", "text": "Nastaveni `\"strict\": true` v tsconfig.json je povinne.", "protected": ["`\"strict\": true`"]}
+{"id": "adv-045", "category": "number_unit", "text": "Auto jelo rychlosti 130 km/h a spotreba byla 6,5 l na 100 km.", "protected": ["130 km/h", "6,5 l", "100 km"]}
+{"id": "adv-046", "category": "number_unit", "text": "Teplota klesla na -5 °C, ale vitr dosahoval 40 km/h.", "protected": ["40 km/h"]}
+{"id": "adv-047", "category": "number_unit", "text": "Soubor ma 2,4 MB a stahovani trva asi 30 s.", "protected": ["2,4 MB", "30 s"]}
+{"id": "adv-048", "category": "number_unit", "text": "Notebook stoji 24 990 Kč, coz je o 15 % mene nez minule.", "protected": ["15 %"]}
+{"id": "adv-049", "category": "number_unit", "text": "Mame 16 GB pameti a 512 GB disk, to by melo stacit.", "protected": ["16 GB", "512 GB"]}
+{"id": "adv-050", "category": "number_unit", "text": "Behal jsem 10 km za 52 min, nic moc.", "protected": ["10 km", "52 min"]}
+{"id": "adv-051", "category": "number_unit", "text": "Nabijecka ma vykon 65 W a napeti 20 V.", "protected": ["65 W", "20 V"]}
+{"id": "adv-052", "category": "number_unit", "text": "Prijdu za 15 min, pocka na me prosim.", "protected": ["15 min"]}
+{"id": "adv-053", "category": "number_unit", "text": "Mistnost ma 35 m a strop ve vysce 2,8 m.", "protected": ["35 m", "2,8 m"]}
+{"id": "adv-054", "category": "datetime", "text": "Schuzka je 12. 3. 2025 v 14:30, nezapomen na to.", "protected": ["12. 3. 2025", "14:30"]}
+{"id": "adv-055", "category": "datetime", "text": "Zakazka byla dokoncena 2024-11-05, faktura splatna do 2024-11-19.", "protected": ["2024-11-05", "2024-11-19"]}
+{"id": "adv-056", "category": "datetime", "text": "Dne 1. 1. 2000 se nestalo nic zvlastniho.", "protected": ["1. 1. 2000"]}
+{"id": "adv-057", "category": "datetime", "text": "Pozvanka na 24. 12. v 18:00 plati pro cely rodinu.", "protected": ["24. 12.", "18:00"]}
+{"id": "adv-058", "category": "datetime", "text": "Rezervace na 3. 5. od 19:30 do 22:00.", "protected": ["3. 5.", "19:30", "22:00"]}
+{"id": "adv-059", "category": "datetime", "text": "Dnes je 28. 11. a uz se tesim na vikend.", "protected": ["28. 11."]}
+{"id": "adv-060", "category": "datetime", "text": "Budik zvoni v 5:55 kazdy den, je to hrozne.", "protected": ["5:55"]}
+{"id": "adv-061", "category": "datetime", "text": "Test se konal 09. 02. 2021 a vysledky budou do 30. 2. nebo pozdeji.", "protected": ["09. 02. 2021"]}
+{"id": "adv-062", "category": "allcaps", "text": "Pracuji pro NASA a ESA, ale bydlim v Brne.", "protected": ["NASA", "ESA"]}
+{"id": "adv-063", "category": "allcaps", "text": "Vsichni znaji ČEZ, ČSOB a KB, ale mene znamy je PPF.", "protected": ["ČEZ", "ČSOB", "PPF"]}
+{"id": "adv-064", "category": "allcaps", "text": "Tohle je VELMI dulezite, nezapomen to!", "protected": ["VELMI"]}
+{"id": "adv-065", "category": "allcaps", "text": "Format PDF a JPEG podporujeme, ale ne SVG.", "protected": ["PDF", "JPEG", "SVG"]}
+{"id": "adv-066", "category": "allcaps", "text": "Do NATO jsme vstoupili v roce 1999.", "protected": ["NATO", "1999"]}
+{"id": "adv-067", "category": "allcaps", "text": "Prosim, NEPOSILEJ to dal, je to DUVERNE.", "protected": ["NEPOSILEJ", "DUVERNE"]}
+{"id": "adv-068", "category": "allcaps", "text": "Server odpovida HTTP kodem 404 a hlaskou NOT FOUND.", "protected": ["HTTP", "404", "NOT", "FOUND"]}
+{"id": "adv-069", "category": "allcaps", "text": "Pouzivame API od firmy IBM a SAP.", "protected": ["API", "IBM", "SAP"]}
+{"id": "adv-070", "category": "allcaps", "text": "Na ČT24 dnes davaji reportaz o USA.", "protected": ["ČT24", "USA"]}
+{"id": "adv-071", "category": "digits", "text": "Objednavka c. 2024-0815 byla odeslana, sledovaci cislo CZ123456789.", "protected": ["2024-0815", "CZ123456789"]}
+{"id": "adv-072", "category": "digits", "text": "Heslo je abc123xyz, ale zmen si ho co nejdrive.", "protected": ["abc123xyz"]}
+{"id": "adv-073", "category": "digits", "text": "Mam novy iPhone 15 Pro a MacBook M2.", "protected": ["15", "M2"]}
+{"id": "adv-074", "category": "digits", "text": "Linka 22 jede kazdych 10 minut, ale v noci jezdi N91.", "protected": ["22", "10", "N91"]}
+{"id": "adv-075", "category": "digits", "text": "Volejte +420 777 123 456 nebo piste na 123456.", "protected": ["+420 777 123 456", "123456"]}
+{"id": "adv-076", "category": "digits", "text": "Zaplat na ucet 123456789/0800, variabilni symbol 20240115.", "protected": ["123456789/0800", "20240115"]}
+{"id": "adv-077", "category": "digits", "text": "Pokoj 3B je volny, ale 4A uz je obsazeny.", "protected": ["3B", "4A"]}
+{"id": "adv-078", "category": "digits", "text": "Cena je 1 299,- Kč vcetne DPH 21 %.", "protected": ["21 %"]}
+{"id": "adv-079", "category": "english", "text": "Na meetingu jsme resili roadmap, deadline a nejake blockers u backendu.", "protected": ["roadmap", "deadline", "blockers", "backendu"]}
+{"id": "adv-080", "category": "english", "text": "Ten bug je v produkci uz tyden, musime udelat hotfix.", "protected": ["hotfix"]}
+{"id": "adv-081", "category": "english", "text": "Pošli mi prosim ten Excel file, co jsi dostal od clienta.", "protected": ["Excel"]}
+{"id": "adv-082", "category": "english", "text": "I think this is fine, ale zeptej se jeste Petra.", "protected": ["I think this is fine"]}
+{"id": "adv-083", "category": "english", "text": "Zitra mame daily standup v 9:00 pres Zoom.", "protected": ["9:00", "Zoom"]}
+{"id": "adv-084", "category": "english", "text": "Dej tam ten feature flag, at to muzeme odpalit postupne.", "protected": ["feature flag"]}
+{"id": "adv-085", "category": "english", "text": "Pull request je ready for review, mrkni na to.", "protected": ["ready for review"]}
+{"id": "adv-086", "category": "english", "text": "Windows 11 mi zase spadl, tak jsem prešel na macOS Sequoia.", "protected": ["Windows 11", "macOS Sequoia"]}
+{"id": "adv-087", "category": "emoji", "text": "Diky moc za pomoc 😀👍 uz to funguje!", "protected": ["😀👍"]}
+{"id": "adv-088", "category": "emoji", "text": "Dnes jsem byl na pivu 🍺 a pak na pizze 🍕, bylo to skvele.", "protected": ["🍺", "🍕"]}
+{"id": "adv-089", "category": "emoji", "text": "Zase prsi ☔ a ja nemam destnik 😩", "protected": ["☔", "😩"]}
+{"id": "adv-090", "category": "emoji", "text": "Tesim se na vikend 😍😍😍 hory budou krasne.", "protected": ["😍😍😍"]}
+{"id": "adv-091", "category": "emoji", "text": "Ahoj ❤️ dnes se nestihnu ozvat, zavolam zitra.", "protected": ["❤️"]}
+{"id": "adv-092", "category": "emoji", "text": "Test prošel ✅ ale deploy selhal ❌", "protected": ["✅", "❌"]}
+{"id": "adv-093", "category": "mixed", "text": "@petr poslal jsem ti to na petr@firma.cz — viz https://firma.cz/doc?id=7, termin 5. 12. v 10:15 🙏", "protected": ["@petr", "petr@firma.cz", "https://firma.cz/doc?id=7", "5. 12.", "10:15", "🙏"]}
+{"id": "adv-094", "category": "mixed", "text": "Spust `make verify` (trva asi 3 min) a pak napis do #dev, jestli to prošlo ✅", "protected": ["`make verify`", "3 min", "#dev", "✅"]}
+{"id": "adv-095", "category": "mixed", "text": "Faktura c. 2024-77 na 12 500 Kč je splatna do 31. 1. 2025, kontakt: ucetni@x.cz.", "protected": ["2024-77", "31. 1. 2025", "ucetni@x.cz"]}
+{"id": "adv-096", "category": "mixed", "text": "NASA uvedla, ze mise 'Artemis II' odstartuje v roce 2026 — vice na https://nasa.gov/artemis.", "protected": ["NASA", "2026", "https://nasa.gov/artemis"]}
+{"id": "adv-097", "category": "mixed", "text": "Ahoj @eva, v `config.yaml` zmen port na 8080 a restartuj server v 22:00 🚀", "protected": ["@eva", "`config.yaml`", "8080", "22:00", "🚀"]}
+{"id": "adv-098", "category": "mixed", "text": "Prosim o SCHVALENI do 15. 3. — jinak nestihneme deadline 😬", "protected": ["SCHVALENI", "15. 3.", "😬"]}
+{"id": "adv-099", "category": "mixed", "text": "Vyska 1,85 m, vaha 82 kg, BMI 24,0 — vsechno v normě.", "protected": ["1,85 m", "82 kg", "BMI", "24,0"]}
+{"id": "adv-100", "category": "mixed", "text": "Čtvrtek 14. 11. v 9:00: porada (viz https://zoom.us/j/123456789), kdo nemuze, napiste na rada@mesto.cz.", "protected": ["14. 11.", "9:00", "https://zoom.us/j/123456789", "rada@mesto.cz"]}

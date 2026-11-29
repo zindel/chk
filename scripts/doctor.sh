@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# `make doctor`: environment gate (plan §10/§12) + what data/models are present.
+# Hard failures (exit 1): < 25 GB free, no uv, no Python 3.12, no swift.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+fail=0
+ok()   { printf '  ok    %s\n' "$*"; }
+bad()  { printf '  FAIL  %s\n' "$*"; fail=1; }
+note() { printf '  --    %s\n' "$*"; }
+
+echo "environment"
+free_gb=$(df -g . | awk 'NR==2 {print $4}')
+if [[ "$free_gb" -ge 25 ]]; then ok "disk: ${free_gb} GB free (need >= 25)"; else bad "disk: ${free_gb} GB free (need >= 25)"; fi
+if command -v uv >/dev/null; then ok "uv $(uv --version | cut -d' ' -f2)"; else bad "uv not found (brew install uv)"; fi
+if py=$(uv python find 3.12 2>/dev/null); then ok "python 3.12 at $py"; else bad "python 3.12 not found (uv python install 3.12)"; fi
+if command -v swift >/dev/null; then ok "$(swift --version 2>&1 | head -1)"; else bad "swift not found"; fi
+claude_bin="${CHK_CLAUDE_BIN:-$(command -v claude || echo /opt/homebrew/bin/claude)}"  # same rule as chk.eval.judge
+if [[ -x "$claude_bin" ]]; then ok "claude CLI $("$claude_bin" --version 2>&1 | head -1) at $claude_bin (judge only)"; else note "claude CLI missing: make judge-calibrate unavailable"; fi
+if [[ -x python/.venv/bin/python ]]; then ok "python env: python/.venv ($(python/.venv/bin/python -V 2>&1))"; else note "python env missing: run make fetch (uv sync)"; fi
+
+size() { du -sh "$1" 2>/dev/null | cut -f1; }
+check() { # path label
+  if [[ -e "$1" ]]; then ok "$2 ($(size "$1"))"; else note "$2 missing: $1"; fi
+}
+echo "raw data (make fetch)"
+check python/data/raw/wikipedia-cs/train-00001-of-00004.parquet "Czech Wikipedia shard"
+check python/data/raw/geccc/geccc.zip "GECCC"
+check python/data/raw/akces-gec/AKCES-GEC.zip "AKCES-GEC"
+check python/data/raw/m2scorer-py3 "m2scorer (py3 port)"
+echo "models (make fetch)"
+check models/qwen3-1.7b-4bit/model.safetensors "Qwen3-1.7B-4bit"
+echo "eval sets (make data)"
+for s in python/data/eval/diac-wiki-test python/data/eval/gec-noop-wiki python/data/eval/guardrail-adversarial \
+         python/data/local/diac-informal-test python/data/local/gec-geccc-dev python/data/local/gec-geccc-test \
+         python/data/local/gec-akces-test python/data/local/gec-noop-geccc python/data/dict/unigram; do
+  if [[ -e "$s.jsonl" ]]; then ok "$(basename "$s") ($(wc -l < "$s.jsonl" | tr -d ' ') rows)";
+  elif [[ -e "$s.tsv" ]]; then ok "$(basename "$s") ($(wc -l < "$s.tsv" | tr -d ' ') entries)";
+  else note "$(basename "$s") not built"; fi
+done
+exit $fail

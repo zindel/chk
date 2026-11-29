@@ -1,0 +1,16 @@
+# Large data/models/artefacts stay out of git (PLAN §10/§11)
+models/*
+!models/.gitkeep
+python/data/*
+!python/data/eval/
+python/runs/
+python/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+DerivedData/
+.DS_Store

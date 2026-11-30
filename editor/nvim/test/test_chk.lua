@@ -189,6 +189,38 @@ do
   chk.setup({ cmd = { stub } })
 end
 
+-- 12. grammar: the same machinery through `chk-cli grammar -` (the stub maps e -> é in this mode, a -> á in the other)
+setup_buf({ "ahoj e kava", "", "tento text je pekny" })
+do
+  local log = vim.fn.tempname()
+  vim.env.STUB_LOG = log
+  vim.cmd("normal 1G0vee\\cg")
+  eq(lines()[1], "ahoj é kava", "visual mapping <leader>cg (charwise), grammar mode")
+  vim.cmd("normal 3G\\cg")
+  eq(lines()[3], "ténto téxt jé pékny", "normal mapping <leader>cg (paragraph), grammar mode")
+  eq(vim.fn.readfile(log), { "grammar -", "grammar -" }, "grammar calls `chk-cli grammar -`")
+  vim.cmd("normal 1G\\cd")
+  eq(vim.fn.readfile(log)[3], "diacritics -", "diacritics still calls `chk-cli diacritics -`")
+  vim.env.STUB_LOG = nil
+  -- the :ChkGrammar command with a range and without
+  setup_buf({ "tento e", "kava" })
+  vim.cmd("1ChkGrammar")
+  eq(lines(), { "ténto é", "kava" }, ":ChkGrammar with a range")
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  vim.cmd("ChkGrammar")
+  eq(lines(), { "ténto é", "kava" }, ":ChkGrammar without a range filters the paragraph (no e in it: unchanged)")
+  -- failure leaves the buffer and reports the stderr text
+  setup_buf({ "pekny text" })
+  vim.env.STUB_FAIL = "1"
+  select("V", { 1, 0 }, { 1, 0 })
+  eq(chk.filter_marks("grammar"), false, "grammar failure returns false")
+  eq(lines(), { "pekny text" }, "grammar failure leaves the buffer")
+  check(#notes == 1 and notes[1].msg:find("stub: model missing", 1, true) ~= nil, "grammar failure notifies")
+  vim.env.STUB_FAIL = nil
+  -- the grammar timeout is its own (long) setting
+  check(chk.config.grammar_timeout_ms > chk.config.timeout_ms, "grammar waits longer than diacritics")
+end
+
 -- 13. the real chk-cli with the real model (when its path is given)
 local real = _G.arg and _G.arg[1]
 if real and real ~= "" then
@@ -203,6 +235,16 @@ if real and real ~= "" then
   select("v", { 1, s - 1 }, { 1, s + 3 })
   chk.filter_marks()
   eq(lines(), { "Dnes jsme sli na výlet do lesa" }, "real chk-cli: charwise")
+  chk.setup({ cmd = { stub } })
+end
+
+if real and real ~= "" and os.getenv("CHK_GRAMMAR_MODEL_TEST") == "1" then
+  -- the real grammar filter (a language model: seconds); opt-in because it needs the model and the GPU
+  chk.setup({ cmd = { real } })
+  setup_buf({ "Zitra pojedu do Brna a videl jsem tam kamarada." })
+  select("V", { 1, 0 }, { 1, 0 })
+  chk.filter_marks("grammar")
+  check(lines()[1]:find("Zítra", 1, true) ~= nil, "real chk-cli grammar: " .. lines()[1])
   chk.setup({ cmd = { stub } })
 end
 

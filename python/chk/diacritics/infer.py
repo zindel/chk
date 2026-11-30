@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from chk import memguard
 from chk.diacritics.dictfeat import LEXICON_PATH, Lexicon
 from chk.diacritics.model import Config, Tagger
 from chk.diacritics.restore import Decoder, LogitsFn
@@ -63,4 +64,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("diac-infer", main, mlx=False)

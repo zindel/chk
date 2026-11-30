@@ -1,11 +1,14 @@
--- chk.nvim: restore Czech diacritics in the selection or the paragraph by filtering it through
--- `chk-cli diacritics -` (docs/PLAN.md §12 Phase 2). Needs Neovim >= 0.9.
+-- chk.nvim: restore Czech diacritics (`chk-cli diacritics -`, docs/PLAN.md §12 Phase 2) or fix grammar
+-- (`chk-cli grammar -`, Phase 3) in the selection or the paragraph by filtering it through chk-cli.
+-- Needs Neovim >= 0.9.
 --
 --   require("chk").setup({
 --     cmd  = nil,                      -- argv prefix; default: "chk-cli" on $PATH, else the helper of ~/Applications/chk.app
 --     keys = { visual = "<leader>cd",  -- visual mode: v and V; blockwise is not supported
---              normal = "<leader>cd" }, -- normal mode: the paragraph under the cursor (`ip`)
---     timeout_ms = 60000,
+--              normal = "<leader>cd",  -- normal mode: the paragraph under the cursor (`ip`)
+--              visual_grammar = "<leader>cg", normal_grammar = "<leader>cg" },  -- the same for grammar
+--     timeout_ms = 60000,              -- diacritics
+--     grammar_timeout_ms = 300000,     -- grammar: a language model, seconds per paragraph (Neovim waits; no progress)
 --   })
 --
 -- The filter gets the text on stdin and must write the result to stdout; on a non-zero exit the buffer stays
@@ -15,15 +18,16 @@ local M = {}
 
 M.config = {
   cmd = nil,
-  keys = { visual = "<leader>cd", normal = "<leader>cd" },
+  keys = { visual = "<leader>cd", normal = "<leader>cd", visual_grammar = "<leader>cg", normal_grammar = "<leader>cg" },
   timeout_ms = 60000,
+  grammar_timeout_ms = 300000,
 }
 
 local function notify(msg, level)
   vim.notify("chk: " .. msg, level or vim.log.levels.INFO)
 end
 
---- argv prefix of the filter; `diacritics -` is appended.
+--- argv prefix of the filter; `<mode> -` is appended (mode: diacritics | grammar).
 function M.resolve_cmd()
   local cmd = M.config.cmd
   if cmd ~= nil then
@@ -40,12 +44,14 @@ function M.resolve_cmd()
 end
 
 --- Runs the filter. Returns output, nil on success; nil, message on failure.
-function M.run_filter(text)
+function M.run_filter(text, mode)
+  mode = mode or "diacritics"
+  local timeout_ms = mode == "grammar" and M.config.grammar_timeout_ms or M.config.timeout_ms
   local argv = M.resolve_cmd()
   if not argv then
     return nil, "chk-cli not found (put it on $PATH or run `make install-app`)"
   end
-  vim.list_extend(argv, { "diacritics", "-" })
+  vim.list_extend(argv, { mode, "-" })
   local out, err = {}, {}
   local ok, job = pcall(vim.fn.jobstart, argv, {
     stdin = "pipe",
@@ -59,10 +65,10 @@ function M.run_filter(text)
   end
   vim.fn.chansend(job, text)
   vim.fn.chanclose(job, "stdin")
-  local code = vim.fn.jobwait({ job }, M.config.timeout_ms)[1]
+  local code = vim.fn.jobwait({ job }, timeout_ms)[1]
   if code == -1 then
     vim.fn.jobstop(job)
-    return nil, "timed out after " .. M.config.timeout_ms .. " ms"
+    return nil, "timed out after " .. timeout_ms .. " ms"
   end
   if code ~= 0 then
     local msg = vim.trim(table.concat(err, "\n"))
@@ -76,10 +82,10 @@ local function split_lines(s)
 end
 
 --- Filters lines first..last (1-based, inclusive) as whole lines.
-function M.filter_lines(first, last)
+function M.filter_lines(first, last, mode)
   local lines = vim.api.nvim_buf_get_lines(0, first - 1, last, false)
   local text = table.concat(lines, "\n")
-  local result, err = M.run_filter(text)
+  local result, err = M.run_filter(text, mode)
   if not result then
     notify(err, vim.log.levels.ERROR)
     return false
@@ -99,7 +105,7 @@ end
 --- Filters a characterwise range. Rows are 1-based, columns are 1-based byte columns of the first and the last
 --- selected character (as in the '< and '> marks); `last_col` may be v:maxcol or past the line, which includes
 --- the line break (`v$`).
-function M.filter_chars(srow, scol, erow, ecol)
+function M.filter_chars(srow, scol, erow, ecol, mode)
   local buf = 0
   local eline = vim.api.nvim_buf_get_lines(buf, erow - 1, erow, false)[1] or ""
   local s_row, s_col = srow - 1, scol - 1
@@ -118,7 +124,7 @@ function M.filter_chars(srow, scol, erow, ecol)
     e_row, e_col = erow - 1, ecol - 1 + utf8_len(eline:byte(ecol))
   end
   local text = table.concat(vim.api.nvim_buf_get_text(buf, s_row, s_col, e_row, e_col, {}), "\n")
-  local result, err = M.run_filter(text)
+  local result, err = M.run_filter(text, mode)
   if not result then
     notify(err, vim.log.levels.ERROR)
     return false
@@ -131,17 +137,17 @@ function M.filter_chars(srow, scol, erow, ecol)
 end
 
 --- Filters what the '< and '> marks and the last visual mode describe.
-function M.filter_marks()
-  local mode = vim.fn.visualmode()
+function M.filter_marks(mode)
+  local vmode = vim.fn.visualmode()
   local s, e = vim.fn.getpos("'<"), vim.fn.getpos("'>")
-  if mode == "\22" then
+  if vmode == "\22" then
     notify("blockwise selections are not supported; use v or V", vim.log.levels.WARN)
     return false
   end
-  if mode == "V" then
-    return M.filter_lines(s[2], e[2])
+  if vmode == "V" then
+    return M.filter_lines(s[2], e[2], mode)
   end
-  return M.filter_chars(s[2], s[3], e[2], e[3])
+  return M.filter_chars(s[2], s[3], e[2], e[3], mode)
 end
 
 --- The paragraph (non-blank lines) around `lnum`, or nil on a blank line.
@@ -158,24 +164,29 @@ function M.paragraph(lnum)
 end
 
 --- Normal mode mapping: the paragraph under the cursor.
-function M.paragraph_under_cursor()
+function M.paragraph_under_cursor(mode)
   local first, last = M.paragraph(vim.fn.line("."))
   if not first then
     notify("the cursor is not in a paragraph")
     return false
   end
-  return M.filter_lines(first, last)
+  return M.filter_lines(first, last, mode)
 end
 
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", M.config, opts or {})
-  local keys = M.config.keys
-  if keys and keys.visual then
-    -- <Esc> leaves visual mode, which sets the marks and visualmode()
-    vim.keymap.set("x", keys.visual, "<Esc><Cmd>lua require('chk').filter_marks()<CR>", { desc = "chk: restore diacritics in the selection" })
-  end
-  if keys and keys.normal then
-    vim.keymap.set("n", keys.normal, M.paragraph_under_cursor, { desc = "chk: restore diacritics in the paragraph" })
+  local keys = M.config.keys or {}
+  -- one mapping per mode of the filter (`mode` nil: diacritics) and per kind of text; <Esc> leaves visual mode, which sets
+  -- the marks and visualmode()
+  for _, m in ipairs({ { nil, "", "restore diacritics in" }, { "grammar", "_grammar", "fix grammar in" } }) do
+    local mode, suffix, what = m[1], m[2], m[3]
+    local arg = mode and ("'" .. mode .. "'") or ""
+    if keys["visual" .. suffix] then
+      vim.keymap.set("x", keys["visual" .. suffix], "<Esc><Cmd>lua require('chk').filter_marks(" .. arg .. ")<CR>", { desc = "chk: " .. what .. " the selection" })
+    end
+    if keys["normal" .. suffix] then
+      vim.keymap.set("n", keys["normal" .. suffix], function() return M.paragraph_under_cursor(mode) end, { desc = "chk: " .. what .. " the paragraph" })
+    end
   end
   vim.api.nvim_create_user_command("ChkDiacritics", function(c)
     if c.range > 0 then
@@ -184,6 +195,13 @@ function M.setup(opts)
       M.paragraph_under_cursor()
     end
   end, { range = true, desc = "chk: restore diacritics in the range or the paragraph" })
+  vim.api.nvim_create_user_command("ChkGrammar", function(c)
+    if c.range > 0 then
+      M.filter_lines(c.line1, c.line2, "grammar")
+    else
+      M.paragraph_under_cursor("grammar")
+    end
+  end, { range = true, desc = "chk: fix grammar in the range or the paragraph" })
 end
 
 return M

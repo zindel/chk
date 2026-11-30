@@ -14,4 +14,9 @@ CACHE = PYTHON_DIR / "data" / "cache"  # judge cache etc., gitignored
 MODELS = REPO / "models"
 RESULTS_MD = REPO / "docs" / "RESULTS.md"
 
-QWEN3_1_7B_4BIT = MODELS / "qwen3-1.7b-4bit"
+# the grammar models of the bake-off: key -> directory under models/ (`make fetch`)
+GRAMMAR_MODEL_DIRS = {
+    "qwen3-1.7b": MODELS / "qwen3-1.7b-4bit",
+    "qwen3-4b": MODELS / "qwen3-4b-instruct-2507-4bit",
+}
+QWEN3_1_7B_4BIT = GRAMMAR_MODEL_DIRS["qwen3-1.7b"]

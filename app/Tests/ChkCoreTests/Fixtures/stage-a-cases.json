@@ -1,0 +1,44 @@
+[
+ {
+  "name": "ALL-CAPS word gains diacritics",
+  "core": "Prosim, NEPOSILEJ to dal.",
+  "stage_a": "Prosím, NEPOSÍLEJ to dál.",
+  "expected": "Prosím, NEPOSÍLEJ to dál."
+ },
+ {
+  "name": "ALL-CAPS word changed to another letter is put back",
+  "core": "Je to ANO.",
+  "stage_a": "Je to ANE.",
+  "expected": "Je to ANO."
+ },
+ {
+  "name": "ALL-CAPS word lowercased by stage A is put back",
+  "core": "Je to DUVERNE.",
+  "stage_a": "Je to důvěrně.",
+  "expected": "Je to DUVERNE."
+ },
+ {
+  "name": "ALL-CAPS diacritic variants are accepted in either direction",
+  "core": "Je to DŮVĚRNĚ.",
+  "stage_a": "Je to DUVERNE.",
+  "expected": "Je to DUVERNE."
+ },
+ {
+  "name": "url is restored exactly",
+  "core": "Viz https://a.cz/zpravy dnes",
+  "stage_a": "Víz https://a.cz/zprávy dnes",
+  "expected": "Víz https://a.cz/zpravy dnes"
+ },
+ {
+  "name": "digit token is restored exactly",
+  "core": "Mame 3 kusy v 12:30",
+  "stage_a": "Máme 3 kusý v 12:30",
+  "expected": "Máme 3 kusý v 12:30"
+ },
+ {
+  "name": "mention is restored exactly",
+  "core": "Pis @pavla viz #novinky",
+  "stage_a": "Piš @pavlá viz #novinký",
+  "expected": "Piš @pavla viz #novinky"
+ }
+]

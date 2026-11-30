@@ -64,12 +64,12 @@ func readStdin() -> String {
     String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
 }
 
-/// `chk-cli diacritics -`: the filter mode of the editor integrations. stdin → stdout: no newline added or removed,
-/// CRLF and a BOM kept, and when the restoration changes nothing the input bytes come back as they were (an NFD file
-/// is not silently normalised); when it does change something the whole text comes back in NFC. On any error the
-/// input goes to stdout unchanged, one line to stderr, exit 1. Fast path: the running app's relay socket
-/// (`CHK_NO_APP=1` skips it); else the model is loaded in this process.
-func runFilter(_ o: Options) async -> Never {
+/// `chk-cli diacritics -` and `chk-cli grammar -`: the filter mode of the editor integrations. stdin → stdout: no newline
+/// added or removed, CRLF and a BOM kept, and when the correction changes nothing the input bytes come back as they were
+/// (an NFD file is not silently normalised); when it does change something the whole text comes back in NFC. On any
+/// error the input goes to stdout unchanged, one line to stderr, exit 1. The running app's relay socket serves it
+/// (`CHK_NO_APP=1` skips it); only when nothing listens is the model loaded in this process.
+func runFilter(_ mode: CorrectionMode, _ o: Options) async -> Never {
     let input = FileHandle.standardInput.readDataToEndOfFile()
     func giveUp(_ message: String) -> Never {
         FileHandle.standardOutput.write(input)
@@ -83,12 +83,19 @@ func runFilter(_ o: Options) async -> Never {
         FileHandle.standardOutput.write(unchanged ? input : Data(out.utf8))
         exit(0)
     }
-    if ProcessInfo.processInfo.environment["CHK_NO_APP"] != "1", let out = try? RelayClient.diacritics(text) {
-        finish(out)
+    if ProcessInfo.processInfo.environment["CHK_NO_APP"] != "1" {
+        do {
+            finish(try RelayClient.run(mode, text))
+        } catch RelayError.unavailable {
+            // no app: load the model here
+        } catch {
+            giveUp("\(error)")
+        }
     }
     do {
-        let engine = InProcessEngine(modelDirectory: o.flags["model-dir"].map { URL(fileURLWithPath: $0) })
-        finish(try await Pipeline(engine: engine, maxCharacters: .max).diacritics(text).output)
+        let watchdog = mode == .grammar ? startWatchdog("grammar") : nil
+        defer { watchdog?.stop() }
+        finish(try await Pipeline(engine: inProcessEngine(mode, o), maxCharacters: .max).run(mode, text).output)
     } catch {
         giveUp("\(error)")
     }
@@ -97,7 +104,7 @@ func runFilter(_ o: Options) async -> Never {
 /// `chk-cli diacritics Zitra pojedeme` restores the words joined by one space; `diacritics -` is the filter mode;
 /// without arguments stdin (a trailing newline is not added).
 func runDiacritics(_ o: Options) async {
-    if o.positional == ["-"] { await runFilter(o) }
+    if o.positional == ["-"] { await runFilter(.diacritics, o) }
     let engine = loadEngine(o)
     let text = o.positional.isEmpty ? readStdin() : o.positional.joined(separator: " ")
     do {
@@ -228,7 +235,7 @@ func millis(since t: DispatchTime) -> Double {
 }
 
 func runBench(_ o: Options) {
-    guard (o.flags["stage"] ?? "a") == "a" else { fail("only --stage a exists so far") }
+    guard (o.flags["stage"] ?? "a") == "a" else { fail("chk-cli: bench --stage must be a or b") }
     guard let runs = Int(o.flags["runs"] ?? "100"), runs >= 1 else { fail("chk-cli: --runs must be an integer >= 1") }
     let engine = loadEngine(o)  // cold load = first load in this process
     let firstPredict: Double
@@ -285,7 +292,16 @@ switch args.first {
 case "diacritics": await runDiacritics(Options(rest, values: engineFlags))
 case "diacritics-batch": runBatch(Options(rest, values: engineFlags.union(["in", "out"])))
 case "selftest-textio": await runSelftest(Options(rest, values: ["path"], switches: ["allow-keystrokes"]))
-case "bench": runBench(Options(rest, values: engineFlags.union(["stage", "runs", "json"])))
+case "grammar": await runGrammar(Options(rest, values: engineFlags.union(grammarFlags), switches: ["report"]))
+case "edit-batch": runEditBatch(Options(rest, values: ["in", "out", "punct", "dist"]))
+case "shared-batch": runSharedBatch(Options(rest, values: ["in", "out"]))
+case "grammar-batch": await runGrammarBatch(Options(rest, values: engineFlags.union(grammarFlags).union(["in", "out", "limit"])))
+case "bench":
+    let o = Options(rest, values: engineFlags.union(grammarFlags).union(["stage", "runs", "json"]))
+    if o.flags["stage"] == "b" { await runBenchB(o) } else { runBench(o) }
 case "--version", nil: print(ChkVersion.current.description)
-default: fail("usage: chk-cli diacritics [text...|-] | selftest-textio --path ax|clipboard [--allow-keystrokes] | diacritics-batch --in F --out F | bench --stage a [--runs N] [--json F]")
+default:
+    fail(
+        "usage: chk-cli diacritics [text...|-] | grammar [text...|-] [--report] | bench --stage a|b [--runs N] [--json F]\n"
+            + "  dev: diacritics-batch | grammar-batch --in F --out F | shared-batch | edit-batch --in F --out F | selftest-textio --path ax|clipboard [--allow-keystrokes]")
 }

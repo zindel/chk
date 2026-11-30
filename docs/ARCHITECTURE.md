@@ -1,54 +1,77 @@
-# Architecture (as built, Phase 2)
+# Architecture (as built, Phase 3)
 
 The plan behind this is in `docs/PLAN.md` §2–§4. This file describes the code as it
-is and is updated whenever the code changes. The app currently restores diacritics
-only (⌃⌥D). Grammar (⌃⌥G) arrives in Phase 3; until then its shortcut slot is shown
-in the app, disabled, and never registered.
+is and is updated whenever the code changes. The app has two shortcuts: ⌃⌥D restores
+diacritics (stage A only), and ⌃⌥G fixes grammar (stage A, then the zero-shot LLM of
+stage B behind guardrails). Both take the same capture and replace path.
 
 ## Processes
 
 ```
 chk.app (menu bar, LSUIElement)                       chk.app/Contents/XPCServices/
   ChkApp: status item, windows, HUD, Carbon hotkey      io.github.zindel.chk.inference.xpc
-  ChkTextIO: AX + clipboard capture/replace   ──XPC──▶  chk-inference: DiacriticsEngine (Core ML),
-  ChkCore: pipeline, history, eval log, relay           loads lazily, exits when idle
+  ChkTextIO: AX + clipboard capture/replace   ──XPC──▶  chk-inference: DiacriticsEngine (Core ML)
+  ChkCore: pipeline, chunker, guardrails,                 + MLXGrammarEngine (ChkGrammar, MLX);
+           history, eval log, relay, model store        both load lazily; exits when idle
       ▲
       │ Unix socket ~/Library/Application Support/chk/run/diacritics.sock
-chk-cli diacritics -   (Neovim plugin, shell filters; loads the model itself when the app is not running)
+chk-cli diacritics - | grammar -   (Neovim plugin, shell filters; loads the models itself when the app is not running)
 ```
 
 - **chk** (`app/Sources/ChkApp/`) is the only process that has Accessibility trust.
   It never activates itself when the hotkey fires, so the target app keeps focus.
 - **chk-inference** (`app/Sources/chk-inference/`, `app/Sources/ChkInferenceXPC/`) holds the
-  model and has no permissions. Every request carries the idle timeout from the
-  settings (default 10 min, 0 = never). When the helper has been idle that long and no
-  request is in flight, it calls `exit(0)`; launchd starts it again on the next
-  request. Each client call has a 30 s timeout. A connection error is retried once,
-  while a timeout drops the connection and is not retried.
+  models and has no permissions. It is the only process of the app that links MLX; the
+  menu-bar app links neither MLX nor Core ML. Every request carries the idle timeout
+  from the settings (default 10 min, 0 = never). When the helper has been idle that
+  long and no request is in flight, it calls `exit(0)`; launchd starts it again on the
+  next request, and the LLM's memory goes with the process. A diacritics call has a
+  30 s timeout. A grammar call carries one chunk and has the timeout
+  `GrammarTimeout.seconds` = 60 s (load and prefill) + (1.5 × n + 16) / 8 s, where n is
+  the chunk's length in scalars; this is the output budget at 8 tok/s. A connection
+  error is retried once, while a timeout sends `cancel(requestID:)`, drops the
+  connection and is not retried. The XPC protocol (`app/Sources/ChkInferenceXPC/Protocol.swift`) has four calls:
+  `diacritics`, `versions` (stage A and stage B versions as JSON),
+  `grammar(chunk, requestID)` (a `GrammarGeneration` as JSON) and
+  `cancel(requestID)`. Grammar errors cross the connection as typed strings
+  (`GrammarError`: model missing, memory short, busy, unavailable); the helper runs one
+  generation at a time, and a second one is answered `busy`.
 - **chk-cli** (`app/Sources/chk-cli/`) is bundled as `chk.app/Contents/Helpers/chk-cli`. A
   bundled XPC service can only be reached from its own app, so the app also runs a
   small relay. It listens on a Unix socket (directory 0700, socket 0600) and forwards to
-  the helper. A request is a u32 big-endian length followed by UTF-8 text; the
-  response is a u8 status (0 ok, 1 error), a u32 length and UTF-8 text. The maximum
-  payload is 64 MiB. When a live relay already answers on the socket, a second app
+  the helper. A request is a u32 big-endian word followed by UTF-8 text; the word's
+  bits 28–31 are the mode (0 diacritics, 1 grammar) and bits 0–27 the length, so a
+  diacritics client of Phase 2 still works. The response is a u8 status (0 ok, 1
+  error), a u32 length and UTF-8 text. The maximum payload is 64 MiB.
+  The relay waits up to 120 s for a diacritics answer and 900 s for a grammar answer;
+  a client that hangs up (⌃C on `chk-cli grammar -`) cancels the running generation.
+  A relay grammar request while ⌃⌥G runs gets "grammar is busy with another
+  request". When a live relay already answers on the socket, a second app
   instance does not take it over. `chk-cli` tries the socket with a 50 ms connect
   timeout and otherwise loads the model in-process; `CHK_NO_APP=1` forces in-process
-  loading. Measured end to end for one line: 28 ms through the app, 103 ms
-  in-process.
+  loading. It falls back to in-process loading only when the app is unreachable,
+  never after a relay error or timeout, so the CLI never loads a second LLM next to
+  the helper's. Measured end to end for one line of diacritics: 28 ms through the
+  app, 103 ms in-process.
 
 ## Swift targets (`app/Package.swift`)
 
 | target | contents | language mode |
 |---|---|---|
-| `ChkCore` | diacritics engine (Phase 1); `Pipeline` (NFC, surrounding whitespace and newline bytes kept, length limit); `InferenceEngine` protocol and its in-process implementation; word `Diff`; `HistoryStore`; `EvalLog`; `LaterText` (re-read check); `Settings`; `Shortcut`; `AppPolicy` (denylist, terminals); `Relay`; `ULID`; `UTF16Range` | 6 |
+| `ChkCore` | diacritics engine (Phase 1); `Pipeline` (both modes: NFC, surrounding whitespace and newline bytes kept, length limit, stage A, and for grammar the stage B steps below); `Grammar/` (chunker, protected tokens, guardrails, edit filter, prompt, `ModelStore` download, `GrammarModelLocation`, `MemoryGuard`); `InferenceEngine` protocol and its in-process implementation; word `Diff`; `HistoryStore`; `EvalLog`; `LaterText` (re-read check); `Settings`; `Shortcut`; `AppPolicy` (denylist, terminals); `Relay`; `ULID`; `UTF16Range` | 6 |
 | `ChkTextIO` | `TextReplacer` (capture → pipeline → replace); `AppTable` (per-app profiles); `PasteboardSnapshot`; `Protocols` (every system call behind a small protocol); `SystemAdapters` (the real AX, NSPasteboard and CGEvent implementations) | 5 (AppKit/AX types are not Sendable) |
-| `ChkInferenceXPC` | XPC protocol, service object with the idle exit, client with timeout and retry | 6 |
+| `ChkInferenceXPC` | XPC protocol, service object with the idle exit and request cancellation, client with timeout and retry | 6 |
+| `ChkGrammar` | `MLXGrammarEngine`: loads the model directory with mlx-swift-lm, renders the chat template with swift-transformers, generates greedily with thinking off, checks cancellation per token | 5 |
 | `chk-inference` | the XPC listener's `main` | 6 |
 | `ChkApp` (`chk`) | `AppDelegate` (status item, menu, windows), `AppModel`, `Hotkey` (Carbon `RegisterEventHotKey`), `HUD`, SwiftUI `Views` (onboarding, settings, history) | 6 |
-| `chk-cli` | `diacritics`, `diacritics -` (filter), `diacritics-batch`, `bench`, `selftest-textio` | 5 |
+| `chk-cli` | `diacritics`, `diacritics -` (filter), `diacritics-batch`, `grammar [text…\|-] [--report]`, `grammar-batch` (resumable JSONL), `bench --stage a\|b`, and for the parity checks `shared-batch` (protected spans and chunks) and `edit-batch` (edit filter); `selftest-textio` | 5 |
 
-There are no third-party dependencies, only Apple frameworks. That is why the hotkey
-wrapper, the shortcut recorder and the JSON stores are written in the repo.
+The only third-party dependencies are mlx-swift-lm (with mlx-swift) and
+swift-transformers, pinned exactly in `app/Package.swift` and `app/Package.resolved`,
+and linked only by `ChkGrammar`, the helper and `chk-cli`. `make fetch` resolves them;
+every other build runs offline. Everything else uses Apple frameworks, which is why
+the hotkey wrapper, the shortcut recorder and the JSON stores are written in the repo.
+Licences: `docs/LICENCES.md`.
 
 ## One ⌃⌥D press
 
@@ -206,6 +229,126 @@ and lost on restore; the log records only their count. File promises cannot be
 restored. Restoring increments the change count, so clipboard managers see two extra
 events, but they ignore chk's own write because of its markers.
 
+## One ⌃⌥G press
+
+⌃⌥G runs the steps of ⌃⌥D above, with these differences.
+
+- **One run at a time.** `RunSlot` (`app/Sources/ChkTextIO/Outcome.swift`) is claimed
+  synchronously when the hotkey fires, before any task exists. A second press while a
+  run is active is refused ("chk is busy — Esc cancels the running correction") and
+  never queued.
+- **Clipboard during the wait.** After a clipboard capture, the user's clipboard is
+  restored as soon as the text is read, because the model takes seconds. It is
+  snapshotted again right before the paste.
+- **Cancel.** While the model works, Esc (no modifiers) is a global hotkey and the menu
+  shows "Cancel (Esc)". The pipeline runs in a detached task of its own, and Esc
+  cancels only that task. Esc is unregistered the moment the pipeline returns. Capture,
+  paste, clipboard restore and their settle sleeps always run to the end
+  (`SystemClock.sleep` sleeps the full time even in a cancelled task), so an Esc never
+  corrupts a paste. A cancelled run changes nothing ("Cancelled — nothing was
+  changed"). The helper checks cancellation once per generated token. Prefill cannot
+  be interrupted, so an Esc during it takes effect when prefill ends: up to about 1 s
+  for a 400-character chunk on 1.7B.
+- **Progress.** A sticky HUD shows "Grammar 2/5…  (Esc cancels)" per chunk, or
+  "Grammar…  (Esc cancels)" for one chunk.
+- **Replace.** The AX and clipboard checks of ⌃⌥D run after the wait. If the user moved
+  focus or changed the selection meanwhile, the result goes to the clipboard with a
+  notice.
+
+### Pipeline (`Pipeline.grammar`, mirrors `python/chk/gec/pipeline.py`)
+
+All offsets are Unicode scalars of the NFC text, in Swift and in Python.
+
+1. NFC, length limit and trimmed surrounding whitespace, as in ⌃⌥D.
+2. **Stage A** restores diacritics over the whole text. Stage A must keep the length;
+   if it does not, both modes fail with an engine error.
+3. **Protected tokens** (`app/Sources/ChkCore/Grammar/ProtectedTokens.swift`): `url`, `email`, `code`, `mention`,
+   `channel`, `phone`, `datetime`, `number_unit`, `emoji`, `allcaps`, `digits`. After
+   stage A every protected span is put back exactly, except `allcaps` spans. These may
+   change only by Czech diacritics (`PRILIS` → `PŘÍLIŠ`).
+4. **Chunker** (`app/Sources/ChkCore/Grammar/Chunker.swift`): paragraphs and lines are kept; sentences end at
+   `. ! ? …` (with closing quotes or brackets) before whitespace and an uppercase letter
+   or an opening quote. A sentence does not end after a one-letter token, a number or a
+   listed abbreviation (`např`, `tzv`, `atd`, …). A chunk holds as many whole
+   sentences as fit in 400 scalars; a longer sentence is a chunk of its own. Text
+   between chunks is copied byte for byte.
+5. **Stage B**, one XPC request per chunk: the 3-shot prompt `gec-v1`
+   (`app/Sources/ChkCore/Grammar/Prompt.swift`, twin of `python/chk/gec/prompts.py`), greedy decoding,
+   thinking off, at most 1.5 × input tokens + 16 new tokens. `cleanRaw` trims the
+   answer, drops empty `<think>` blocks and applies NFC.
+6. **Answer checks** on the raw answer (`Guardrails.checkAnswer`): `truncated`,
+   `empty`, `leak` (a line starting with `Režim:`, `Text:` or `Opravený text:`),
+   `newlines` (a line break the source does not have).
+7. **Edit filter** (`app/Sources/ChkCore/Grammar/EditFilter.swift`): the answer is aligned with the stage-A chunk
+   word by word. The filter keeps punctuation edits and word substitutions of at most
+   one character (`EditPolicy()`: `punct=all, word<=1`). It drops insertions, deletions,
+   reorders, multi-word rewrites, larger substitutions and every edit that touches a
+   protected span.
+8. **Text checks** on the filtered text (`Guardrails.checkText`, conservative
+   thresholds): the protected-token multiset is unchanged, words ratio in
+   [0.8, 1.2], Levenshtein ratio ≤ 0.25, sentence count changes by at most 1.
+9. A rejected chunk keeps its stage-A text. If at least half of the chunks are
+   rejected, the whole text is stage A only (`fallback` `diacritics_only`, notice
+   "Grammar skipped, diacritics applied").
+
+The chunker, protected tokens, guardrails and edit filter run against the same JSON
+fixtures in both languages (`app/Tests/ChkCoreTests/Fixtures/`). The prompt fixture
+`app/Tests/ChkCoreTests/Fixtures/prompt-parity.json` holds the rendered messages, the
+chat text and the token ids for both bake-off models (`make prompt-parity` rewrites
+it). `make grammar-crosscheck` runs the Swift and the Python pipeline on the same
+input; its numbers are in `docs/RESULTS.md`.
+
+### Notices added for ⌃⌥G
+
+- "Grammar model not installed — menu: Download grammar model…"
+- "Not enough free memory for the grammar model: …"
+- "Grammar failed: …" (for example "grammar is busy with another request")
+- "Grammar skipped, diacritics applied"
+- "Cancelled — nothing was changed"
+
+### The grammar model
+
+- **Where.** The model is not in the app bundle. `GrammarModelLocation` resolves the
+  first of: `CHK_GRAMMAR_MODEL`; `~/Library/Application Support/chk/models/grammar/`;
+  `models/qwen3-1.7b-4bit` in a checkout above the working directory or the
+  executable (development).
+- **Identity.** The identity file chk-model.json in the model directory gives the
+  stage B version, `qwen3-1.7b-4bit+sha256:<12 hex>`. Without it the version is
+  `+unverified`.
+- **Download** (`app/Sources/ChkCore/Grammar/ModelStore.swift`). This is the app's only network access, and only
+  the user starts it: from the menu item "Download grammar model…", shown while no
+  model is installed, or from Settings → Grammar model, which shows the progress and
+  "Cancel download".
+  - The source is the `grammar` artefact of `models/manifest.json`, copied into
+    `Contents/Resources/`: a pinned Hugging Face revision of
+    `mlx-community/Qwen3-1.7B-4bit`, with name, sha256 and size for each of its 10
+    files.
+  - Files go into a staging directory next to the install directory, each is checked
+    against its sha256, and the directory is moved into place in one step.
+  - A cancel or any failure removes the staging directory, so a partial model is never
+    installed. A development link is never overwritten.
+- **Development.** `make install-model` links `models/qwen3-1.7b-4bit` into the
+  install path instead of copying it. `make grammar-manifest` writes the manifest
+  artefact from a fetched model directory.
+
+### Memory (16 GB Mac)
+
+`MemoryGuard` (`app/Sources/ChkCore/Grammar/MemoryGuard.swift`) mirrors
+`python/chk/memguard.py`. The budget is `CHK_MEM_GB` (default 6) and the floor
+`CHK_MIN_FREE_GB` (default 1.5); the MLX cache is capped at `CHK_CACHE_MB` (default 64).
+- The engine sets the MLX memory and cache limits. It refuses to load the model when
+  the system's available memory is below the floor, and the app shows the memory
+  notice instead of loading anyway.
+- `chk-cli grammar`, `grammar-batch`, `shared-batch` and `bench` run a
+  `MemoryWatchdog`. When a limit is crossed, it lets the job stop cleanly, and it
+  exits with status 75 if the job does not react within 8 s.
+- Measured: 1.7B is 1.15 GB resident after load and has an MLX peak of 1.58 GB; the
+  4B bake-off model peaks at 2.83 GB.
+
+The make preflight `scripts/memcheck.sh` refuses a model job when memory is short or
+another chk model job runs. An idle helper is not counted; a helper with a model
+loaded (resident > 500 MB) is.
+
 ## Stores
 
 All stores live under `~/Library/Application Support/chk/`.
@@ -213,6 +356,9 @@ All stores live under `~/Library/Application Support/chk/`.
 - `~/Library/Application Support/chk/history.json` (0600) holds the last 200 corrections, newest first. The History
   window shows them with a word diff. "Copy original" puts the input on the clipboard
   and logs `undone`. "Wrong" logs `rejected`, and "Clear history" empties the list.
+  Grammar entries also carry `mode`, `fallback` and one line per rejected chunk with
+  its reason, value and limit, for example `chunk 2: levenshtein_ratio 0.41 (limit
+  0.25)`. History files of Phase 2 still load.
 - `~/Library/Application Support/chk/evallog/YYYY-MM.jsonl` (directory 0700, files 0600) is the eval log (PLAN §7.6). It
   is **off by default**, and the settings window can turn it on, delete it or open its
   folder. It is capped at 10 000 corrections; past the cap the oldest are trimmed to
@@ -223,7 +369,10 @@ All stores live under `~/Library/Application Support/chk/`.
     `input`, `stage_a_output`, `final_output`, `guardrails`, `latency_ms`
     {`stage_a`, `total`}, `versions` {`stage_a`, `pipeline`, `macos`}, `signal`
     `unknown`, `later_text` null. `replace` is one of `ax`, `clipboard`,
-    `copied_only` and `none` (no change).
+    `copied_only` and `none` (no change). A ⌃⌥G record has `mode` `grammar`,
+    `guardrails` {`rejected_chunks` [{`chunk` (0-based), `reason`, `value`,
+    `threshold`}], `fallback`}, `latency_ms.stage_b`, and `versions.stage_b` and
+    `versions.prompt`. The schema stays 1.
   - `"kind":"signal"`: `id`, `ts`, `signal` (`undone`, `rejected`,
     `accepted_unchanged` or `edited_later`), and `later_text` {`after_s`, `text`,
     `source`} or null. For one id, `undone` and `rejected` are final: they beat the
@@ -239,7 +388,8 @@ All stores live under `~/Library/Application Support/chk/`.
   `app/Tests/ChkCoreTests/Fixtures/evallog-sample.jsonl` is written by the Swift writer
   and read by the Python tests, which keeps both sides on the same schema.
 - `run/diacritics.sock` is the relay socket. chk removes it when it quits.
-- The settings are `UserDefaults` key `chk.settings.v1` (JSON). Defaults: ⌃⌥D, idle
+- `models/grammar/` is the downloaded grammar model (above).
+- The settings are `UserDefaults` key `chk.settings.v1` (JSON). Defaults: ⌃⌥D, ⌃⌥G, idle
   unload 10 min, maximum selection 2 000 characters, eval log off, launch at login off
   (`SMAppService.mainApp`).
 
@@ -266,9 +416,18 @@ reports the counts per signal, label and
 subset, and the progress toward 600 gold items (dev + test). The thresholds are in
 PLAN §7.6.
 
+Grammar records go to `python/data/local/own/gec-own.jsonl` as (input, stage A
+output, final output) pairs, with their rejected chunks and fallback. `undone`,
+`rejected` and `edited_later` records come first. The summary counts the progress
+toward the 300 records after which `gec-own` replaces the public proxy.
+
 ## Neovim (`editor/nvim/`)
 
-`require("chk").setup{}` maps `<leader>cd`:
+`require("chk").setup{}` maps `<leader>cd` (diacritics, `:ChkDiacritics`) and
+`<leader>cg` (grammar, `:ChkGrammar`, through `chk-cli grammar -`). Both commands take a
+range; the keys are `keys.visual`, `keys.normal`, `keys.visual_grammar` and
+`keys.normal_grammar`. A grammar run may take up to `grammar_timeout_ms` (default
+300 s); Neovim waits and shows no progress. Each mapping works as follows:
 
 - in visual mode, `v` (charwise, exclusive selection included) and `V` (linewise)
   selections are supported; blockwise selections are refused;
@@ -291,7 +450,13 @@ When something does change, the output is NFC, so NFD input comes back composed.
 - `Contents/MacOS/chk`;
 - `Contents/Helpers/chk-cli`;
 - `Contents/XPCServices/io.github.zindel.chk.inference.xpc`, with the model copied from
-  `models/diacritics/`.
+  `models/diacritics/`;
+- Contents/Resources/manifest.json, the download source of the grammar model;
+- exactly two SwiftPM resource bundles, in the helper's `Resources` and in
+  `Contents/Helpers/` for `chk-cli`: `mlx-swift_Cmlx.bundle` (MLX's
+  `default.metallib`, built by `swift build` with the Metal toolchain) and
+  `swift-transformers_Hub.bundle` (`Bundle.module` traps without it). A missing one
+  fails the build, and `make signing-test` checks the set.
 
 The script signs inside-out (helper, CLI, app) with the hardened runtime and needs no
 entitlements. The identity comes from `CHK_SIGN_IDENTITY` if set, else "chk Local Dev"

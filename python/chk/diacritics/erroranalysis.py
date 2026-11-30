@@ -14,6 +14,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from chk import memguard
 from chk.data.czech import STRIP_MAP, has_ambiguous_letter, strip_diacritics, words
 from chk.diacritics.evaluate import SETS, partial_strip
 from chk.diacritics.infer import DEFAULT_CKPT, decoder_for, load_checkpoint, torch_logits_fn
@@ -234,4 +235,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("diac-errors", main, mlx=False)

@@ -48,8 +48,9 @@ changed these:
 |---|---|---|---|---|---|
 | Qwen3-1.7B / `mlx-community/Qwen3-1.7B-4bit` | sha `70d244cc` / `3b1b1768` (968 MB) | Apache-2.0 | baselines; primary stage B candidate | yes | yes |
 | Qwen3-4B / `mlx-community/Qwen3-4B-4bit` | sha `1cfa9a72` / `4dcb3d10` | Apache-2.0 | fallback stage B; LLM corruptor | yes | yes |
-| EuroLLM-1.7B-Instruct | sha `a25c7fa6` | Apache-2.0 (Czech in language list) | candidate; no mlx-community build, convert with `mlx_lm.convert -q` | yes | yes |
-| Salamandra-2B-instruct (BSC) | sha `66b2be1e` | Apache-2.0 (Czech in language list) | candidate; no MLX 2B build, convert ourselves | yes | yes |
+| Qwen3-4B-Instruct-2507 / `mlx-community/Qwen3-4B-Instruct-2507-4bit` | `mlx-community` sha `50d42775` (Phase 3) | Apache-2.0 | Phase 3 bake-off candidate (non-thinking 4B) | yes | yes |
+| EuroLLM-1.7B-Instruct | sha `a25c7fa6` | Apache-2.0 (Czech in language list) | candidate; no pre-quantised MLX 4-bit build on HF (checked in Phase 3), and converting would need bf16 weights on disk → not in the Phase 3 bake-off | yes | yes |
+| Salamandra-2B-instruct (BSC) | sha `66b2be1e` | Apache-2.0 (Czech in language list) | candidate; no MLX 4-bit build (checked in Phase 3) → not in the bake-off | yes | yes |
 | Gemma 3 1B / 4B it | sha `dcc83ea8` / `093f9f38` | Gemma Terms of Use (gated); terms text not yet read | fallback only | under Gemma terms | under Gemma terms |
 | Llama 3.2 1B / 3B Instruct | sha `92131767` | Llama 3.2 Community Licence (gated); Czech not listed; terms text not yet read | skipped | — | — |
 | SmolLM3-3B | sha `a07cc9a0` | Apache-2.0 (Czech not listed) | skipped unless the bake-off surprises | yes | yes |
@@ -78,8 +79,12 @@ Gemma and Llama are fallbacks/skipped; read their full terms before any use.
 | uv, ruff, pytest | 0.13.10, 0.17.6, 9.2.0 | MIT (uv: MIT or Apache-2.0) | tooling | dev only |
 | torch, coremltools (Phase 1) | 2.15.0, 9.0 | BSD-style, BSD | stage A training and export | dev only |
 | Core ML (Apple system framework) | macOS 27 | part of macOS | runs the stage A model in Swift | system, not bundled |
-| mlx-swift (Phase 3) | 0.33.0 | MIT | stage B runtime | yes |
-| mlx-swift-lm (Phase 3) | 3.33.0 | MIT | LLM loading and generation | yes |
+| mlx-swift (Phase 3) | 0.33.0 | MIT; vendors mlx and mlx-c (MIT), fmt (MIT), nlohmann json (MIT), metal-cpp (Apache-2.0) | stage B runtime (helper and chk-cli only) | yes |
+| mlx-swift-lm (Phase 3) | 3.33.0 | MIT | LLM loading and generation (MLXLLM, MLXLMCommon) | yes |
+| swift-transformers, swift-jinja, swift-huggingface (Phase 3, via mlx-swift-lm) | 1.3.5, 2.5.2, 1.0.1 | Apache-2.0 | tokenizer and chat template; the Hub client is linked but never called (models are local) | yes |
+| swift-collections, swift-numerics, swift-crypto, swift-asn1 (Phase 3, transitive) | 1.7.6, 1.1.1, 4.5.2, 1.7.5 | Apache-2.0 | transitive dependencies of the above | yes |
+| swift-syntax (Phase 3, transitive) | 603.0.2 | Apache-2.0 | macros of mlx-swift-lm, build time only | no |
+| EventSource, yyjson (Phase 3, transitive) | 1.6.1, 0.12.0 | MIT | transitive dependencies of swift-huggingface / swift-transformers | yes |
 | AppKit, SwiftUI, ApplicationServices (Accessibility), Carbon (`RegisterEventHotKey`), ServiceManagement, XPC (Apple system frameworks, Phase 2) | macOS 27 | part of macOS | menu-bar app, text capture and replace, hotkey, login item, helper process | system, not bundled |
 | KeyboardShortcuts | 3.1.0 | MIT | was planned for the hotkeys; **not used**: Phase 2 calls Carbon directly and has its own shortcut recorder | no |
 | GRDB.swift | 7.12.0 | MIT | was planned for the history store; **not used**: the history and the eval log are JSON files | no |

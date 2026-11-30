@@ -25,8 +25,23 @@
 
   TextIO logic is tested with fake apps (`app/Tests/ChkTextIOTests/`). Live app checks
   are the manual list in `docs/APP-MATRIX.md`.
+- **Memory (16 GB machine; the user may be running a VM).** A model job that ran out of
+  memory once crashed the Mac with a kernel panic (2026-11-29). Every long or memory-heavy
+  job (training, eval, bake-off, bench, LLM tests) must:
+  - go through the shared guard (`python/chk/memguard.py` in Python; MLX memory and cache
+    limits in Swift), with the budget set by `CHK_MEM_GB`;
+  - start through its `make` target, whose preflight (`scripts/memcheck.sh`) checks the
+    available memory first and prints what is using it.
+
+  The Swift tests that load an LLM run only through `make swift-test-llm`; `make verify`
+  skips them. Never run two model jobs at once. Check memory before starting one. If memory is short,
+  stop and ask; do not override the preflight (`CHK_SKIP_MEMCHECK=1` is for humans).
+  Keep jobs resumable.
 - Everything except `make fetch` runs offline (`HF_HUB_OFFLINE=1`). Never add network
-  calls to eval or test targets.
+  calls to eval or test targets. That includes SwiftPM: `make fetch` resolves the
+  pinned packages (`app/Package.resolved`); do not add or bump a package outside it.
+  The app's only network access is the user-started grammar model download
+  (`docs/ARCHITECTURE.md`); its tests use `file://` fixtures.
 - Downloads are untrusted: each goes into its own new directory under
   `python/data/raw/` or `models/` via `scripts/fetch.sh` / `scripts/fetch-models.sh`,
   pinned and checksummed. Do not run interpreters from inside those directories.

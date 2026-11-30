@@ -1,0 +1,205 @@
+[
+ {
+  "name": "url with trailing period",
+  "text": "Podivej se na https://www.seznam.cz/zpravy. Diky",
+  "spans": [
+   [
+    14,
+    42,
+    "url"
+   ]
+  ]
+ },
+ {
+  "name": "url inside brackets is matched as a digit token without the brackets",
+  "text": "Viz (https://mapy.cz/a_b?c=1) tam",
+  "spans": [
+   [
+    5,
+    28,
+    "digits"
+   ]
+  ]
+ },
+ {
+  "name": "url inside brackets without digits",
+  "text": "Viz (https://mapy.cz/zpravy) tam",
+  "spans": [
+   [
+    5,
+    27,
+    "url"
+   ]
+  ]
+ },
+ {
+  "name": "www url",
+  "text": "Objednal jsem to přes www.alza.cz a čekám.",
+  "spans": [
+   [
+    22,
+    33,
+    "url"
+   ]
+  ]
+ },
+ {
+  "name": "email mention channel",
+  "text": "Napis na jan.novak@example.com nebo @jirka v #general ok",
+  "spans": [
+   [
+    9,
+    30,
+    "email"
+   ],
+   [
+    36,
+    42,
+    "mention"
+   ],
+   [
+    45,
+    53,
+    "channel"
+   ]
+  ]
+ },
+ {
+  "name": "date time units",
+  "text": "Sejdeme se 12.5. v 14:30, vezmi 5 km a 2,5 kg.",
+  "spans": [
+   [
+    11,
+    16,
+    "datetime"
+   ],
+   [
+    19,
+    24,
+    "datetime"
+   ],
+   [
+    32,
+    36,
+    "number_unit"
+   ],
+   [
+    39,
+    45,
+    "number_unit"
+   ]
+  ]
+ },
+ {
+  "name": "emoji zwj sequence",
+  "text": "Ahoj 👨‍👩‍👧 super 😀 konec",
+  "spans": [
+   [
+    5,
+    10,
+    "emoji"
+   ],
+   [
+    17,
+    18,
+    "emoji"
+   ]
+  ]
+ },
+ {
+  "name": "object replacement char",
+  "text": "Viz ￼ tady",
+  "spans": [
+   [
+    4,
+    5,
+    "emoji"
+   ]
+  ]
+ },
+ {
+  "name": "code span",
+  "text": "Spust `ls -la` ted",
+  "spans": [
+   [
+    6,
+    14,
+    "code"
+   ]
+  ]
+ },
+ {
+  "name": "all caps and digit tokens",
+  "text": "Nase NATO a USA, verze v2.0 a x1y. Ahoj",
+  "spans": [
+   [
+    5,
+    9,
+    "allcaps"
+   ],
+   [
+    12,
+    15,
+    "allcaps"
+   ],
+   [
+    23,
+    27,
+    "digits"
+   ],
+   [
+    30,
+    33,
+    "digits"
+   ]
+  ]
+ },
+ {
+  "name": "digit token in parentheses and quotes",
+  "text": "Rok (2024) a \"abc1\" pak",
+  "spans": [
+   [
+    5,
+    9,
+    "digits"
+   ],
+   [
+    14,
+    18,
+    "digits"
+   ]
+  ]
+ },
+ {
+  "name": "a superscript after the unit continues the word: no unit match, only the digit token",
+  "text": "Rozloha 517 km² celkem",
+  "spans": [
+   [
+    8,
+    11,
+    "digits"
+   ]
+  ]
+ },
+ {
+  "name": "two letter caps are not protected",
+  "text": "Jedu do EU a ČR s OK",
+  "spans": []
+ },
+ {
+  "name": "nothing protected",
+  "text": "Ahoj, jak se máš? Dnes je hezky.",
+  "spans": []
+ },
+ {
+  "name": "combining marks before a token (NFD)",
+  "text": "Néco a https://x.cz/ě ok",
+  "spans": [
+   [
+    8,
+    22,
+    "url"
+   ]
+  ]
+ }
+]

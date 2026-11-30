@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from chk import memguard
 from chk.diacritics.data import TRAIN_DIR
 from chk.diacritics.dictfeat import LEXICON_PATH, Lexicon
 from chk.diacritics.infer import device, torch_logits_fn
@@ -199,6 +200,13 @@ def main() -> None:
     loss_win = cnt_win = 0.0
     started = time.time()
     while step < args.steps:
+        try:
+            memguard.check()
+            if step % 100 == 0:
+                memguard.checkpoint()  # empties the MPS cache
+        except memguard.MemoryAbort:
+            save("last.pt")  # `--resume` continues from here
+            raise
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         inp_np, tgt_np, f_np = batcher.batch(args.batch, short=mix_rng.random() < args.p_short)
@@ -249,4 +257,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("diac-train", main, default_gb=7.0, mlx=False)

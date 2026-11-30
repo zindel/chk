@@ -135,7 +135,10 @@ final class FakeWorld: FrontmostAppProvider, AccessibilityProvider, PasteboardAc
 
     // MARK: Clock
     func nowMs() -> Int { time }
+    /// Like `Task.sleep` in a cancelled task, a cancelled caller does not wait (so a test notices code that lets a
+    /// cancellation reach a sleep it must always sit out).
     func sleep(ms: Int) async {
+        if Task.isCancelled { return }
         let target = time + ms
         while let i = scheduled.indices.filter({ scheduled[$0].at <= target }).min(by: { scheduled[$0].at < scheduled[$1].at }) {
             let next = scheduled.remove(at: i)

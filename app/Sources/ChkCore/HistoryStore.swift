@@ -11,11 +11,17 @@ public struct HistoryEntry: Codable, Sendable, Equatable, Identifiable {
     public var replace: String  // ax | clipboard | copied_only | none
     public var input: String
     public var output: String
+    /// ⌃⌥G: one line per chunk the guardrails rejected ("chunk 2: levenshtein_ratio 0.41 (limit 0.25)").
+    public var rejections: [String]?
+    /// ⌃⌥G: `none` | `diacritics_only`.
+    public var fallback: String?
 
     public init(
         id: String, date: Date, appBundleID: String, appName: String, mode: String = "diacritics", capture: String,
-        replace: String, input: String, output: String
+        replace: String, input: String, output: String, rejections: [String]? = nil, fallback: String? = nil
     ) {
+        self.rejections = rejections
+        self.fallback = fallback
         self.id = id
         self.date = date
         self.appBundleID = appBundleID

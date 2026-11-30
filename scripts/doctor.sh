@@ -54,6 +54,11 @@ check python/data/raw/akces-gec/AKCES-GEC.zip "AKCES-GEC"
 check python/data/raw/m2scorer-py3 "m2scorer (py3 port)"
 echo "models (make fetch)"
 check models/qwen3-1.7b-4bit/model.safetensors "Qwen3-1.7B-4bit"
+check models/qwen3-4b-instruct-2507-4bit/model.safetensors "Qwen3-4B-Instruct-2507-4bit"
+gm="$HOME/Library/Application Support/chk/models/grammar"
+if [[ -L "$gm" ]]; then note "grammar model in the app: link to $(readlink "$gm")"
+elif [[ -e "$gm/model.safetensors" ]]; then ok "grammar model in the app: downloaded ($(size "$gm"))"
+else note "grammar model not installed for the app (make install-model, or Settings › Grammar model)"; fi
 echo "eval sets (make data)"
 for s in python/data/eval/diac-wiki-test python/data/eval/gec-noop-wiki python/data/eval/guardrail-adversarial \
          python/data/local/diac-informal-test python/data/local/gec-geccc-dev python/data/local/gec-geccc-test \

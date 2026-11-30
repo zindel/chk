@@ -11,7 +11,8 @@ so both are reported.
 
 import re
 
-_LEAK = re.compile(r"^\s*(?:Režim:|(?:Opravený\s+)?text:)", re.IGNORECASE)
+from chk.gec.guardrails import has_leak  # noqa: F401  (the one definition of leakage; re-exported for the baselines)
+
 _ANSWER_MARK = re.compile(r"^[ \t]*Opravený\s+text:[ \t]*", re.IGNORECASE | re.MULTILINE)
 _TEXT_PREFIX = re.compile(r"^\s*(?:Opravený\s+)?text:[ \t]*", re.IGNORECASE)
 # a line that opens commentary on the correction; not anchored on a closing paren (comments are
@@ -20,10 +21,6 @@ _COMMENT_LINE = re.compile(r"^\s*\(?\s*(?:Chyb|Úprav|Pozn|Oprav|Změn|Vysvětl|
 _COMMENT = re.compile(
     r"\s*\((?:Chyb|Poznámk|Pozn\.|Oprav|Změn|Vysvětl|Note|Correct)[^()]*\)\s*$", re.IGNORECASE
 )
-
-
-def has_leak(out: str) -> bool:
-    return any(_LEAK.match(line) for line in out.splitlines())
 
 
 def clean_output(out: str, source: str | None = None) -> str:

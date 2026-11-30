@@ -101,9 +101,20 @@ struct SettingsView: View {
             Section("Shortcuts") {
                 LabeledContent("Restore diacritics") { ShortcutRecorderView(model: model, shortcut: $model.settings.diacriticsShortcut) }
                 if let err = model.hotkeyError { Text(err).foregroundStyle(.red).font(.footnote) }
-                LabeledContent("Fix grammar") {
-                    Text("\(model.settings.grammarShortcut.display) — Phase 3").foregroundStyle(.secondary)
+                LabeledContent("Fix grammar") { ShortcutRecorderView(model: model, shortcut: $model.settings.grammarShortcut) }
+            }
+            Section("Grammar model") {
+                if let p = model.modelDownload {
+                    ProgressView(value: p) { Text("Downloading the grammar model… \(Int(p * 100)) %") }
+                    Button("Cancel download") { model.cancelModelDownload() }
+                } else if model.modelInstalled {
+                    Label("The grammar model is installed.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else {
+                    Text("Fix grammar needs a language model (Apache-2.0) that stays on this Mac. It is downloaded once, only when you ask, and checked against a checksum.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button(model.modelDownloadText) { model.downloadGrammarModel() }
                 }
+                if let e = model.modelError { Text(e).font(.footnote).foregroundStyle(.red) }
             }
             Section("General") {
                 Toggle("Launch at login", isOn: Binding(get: { model.loginStatus == .enabled }, set: { model.setLaunchAtLogin($0) }))
@@ -126,7 +137,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 560)
+        .frame(width: 540, height: 700)
         .onAppear { model.refreshLoginStatus() }
         .confirmationDialog("Delete the whole eval log?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { model.deleteEvalLog() }
@@ -203,6 +214,7 @@ struct HistoryView: View {
                 Text("\(e.appName) — \(e.date.formatted(date: .complete, time: .standard))").font(.headline)
                 GroupBox("Before") { DiffTextView(segments: segments, side: .delete).padding(4) }
                 GroupBox("After") { DiffTextView(segments: segments, side: .insert).padding(4) }
+                if e.mode == "grammar" { guardrailBox(e) }
                 HStack {
                     Button("Copy original") { model.copyOriginal(e) }
                     Button {
@@ -214,6 +226,22 @@ struct HistoryView: View {
                     .disabled(marked.contains(e.id))
                 }
             }.padding()
+        }
+    }
+
+    /// ⌃⌥G: which chunks the guardrails kept at the stage A text, and why.
+    @ViewBuilder private func guardrailBox(_ e: HistoryEntry) -> some View {
+        GroupBox("Guardrails") {
+            VStack(alignment: .leading, spacing: 2) {
+                if e.fallback == "diacritics_only" {
+                    Text("Grammar skipped: too many chunks were rejected, only diacritics were applied.").foregroundStyle(.orange)
+                }
+                if let rejections = e.rejections, !rejections.isEmpty {
+                    ForEach(rejections, id: \.self) { Text($0).font(.callout.monospaced()) }
+                } else if e.fallback != "diacritics_only" {
+                    Text("Every chunk passed.").foregroundStyle(.secondary)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(4)
         }
     }
 }

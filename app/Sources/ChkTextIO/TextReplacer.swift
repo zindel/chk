@@ -112,12 +112,19 @@ public final class TextReplacer {
         let profile: AppProfile
         let captured: Captured
         let result: PipelineResult
+        let mode: CorrectionMode
     }
 
     /// Runs on the main actor: Accessibility, the pasteboard and `NSRunningApplication` are used from there only.
-    @MainActor public func correct(pipeline: Pipeline) async -> CorrectionOutcome {
+    /// `progress`: ⌃⌥G only, "chunk i of n" before each chunk. `cancel` stops the model wait only, at any time up to
+    /// then (`Refusal.cancelled`; the text and the clipboard are left as they were). Cancelling the task that calls this
+    /// changes nothing. `modelReturned` runs the moment the pipeline has returned, whatever it returned.
+    @MainActor public func correct(
+        pipeline: Pipeline, mode: CorrectionMode = .diacritics, progress: Pipeline.Progress? = nil,
+        cancel: CancelToken = CancelToken(), modelReturned: (@MainActor () -> Void)? = nil
+    ) async -> CorrectionOutcome {
         var state = PasteboardState()
-        var outcome = await run(pipeline, &state)
+        var outcome = await run(pipeline, mode, progress, cancel, modelReturned, &state)
         if let snap = state.snapshot {
             if env.pasteboard.changeCount == state.expected {
                 env.pasteboard.restore(snap)
@@ -197,9 +204,16 @@ public final class TextReplacer {
 
     private func finish(_ a: Attempt, _ replace: ReplacePath, notice: Notice? = nil, reread: Reread? = nil) -> CorrectionOutcome {
         let c = Correction(
-            app: a.app, category: a.profile.category, capture: a.captured.path, replace: replace, input: a.captured.text,
-            output: a.result.output, stageAVersion: a.result.stageAVersion, stageAMs: a.result.stageAMillis,
+            app: a.app, category: a.profile.category, capture: a.captured.path, replace: replace, mode: a.mode, result: a.result,
             totalMs: env.clock.nowMs() - a.t0, reread: reread)
+        // The skipped-grammar notice outranks "no change" and the plain success; a copy-to-clipboard notice stays.
+        var notice = notice
+        if a.result.grammar?.fallback == .diacriticsOnly {
+            switch notice {
+            case .none, .noChange: notice = .grammarSkipped
+            default: break
+            }
+        }
         return CorrectionOutcome(correction: c, notice: notice)
     }
 
@@ -214,7 +228,10 @@ public final class TextReplacer {
 
     // MARK: steps
 
-    @MainActor private func run(_ pipeline: Pipeline, _ state: inout PasteboardState) async -> CorrectionOutcome {
+    @MainActor private func run(
+        _ pipeline: Pipeline, _ mode: CorrectionMode, _ progress: Pipeline.Progress?, _ cancel: CancelToken,
+        _ modelReturned: (@MainActor () -> Void)?, _ state: inout PasteboardState
+    ) async -> CorrectionOutcome {
         let t0 = env.clock.nowMs()
         let admitted: Admitted
         switch admit() {
@@ -226,15 +243,29 @@ public final class TextReplacer {
         case .failure(let r): return refuse(r)
         case .success(let c): captured = c
         }
+        if mode == .grammar { releaseClipboardWhileWaiting(&state) }
+        // The pipeline runs in a task of its own: only that one is cancelled (`cancel`), so capture, paste and restore keep
+        // their sleeps whatever happens to the task that runs this.
+        let text = captured.text
+        let model = Task.detached { try await pipeline.run(mode, text, progress: progress) }
+        cancel.attach(model)
         let result: PipelineResult
         do {
-            result = try await pipeline.diacritics(captured.text)
-        } catch PipelineError.tooLong(let n, let limit) {
-            return refuse(.tooLong(characters: n, limit: limit))
+            result = try await model.value
+            modelReturned?()
         } catch {
-            return refuse(.engineFailed("\(error)"))
+            modelReturned?()
+            switch error {
+            case PipelineError.tooLong(let n, let limit): return refuse(.tooLong(characters: n, limit: limit))
+            case is CancellationError: return refuse(.cancelled)
+            case PipelineError.grammarModelMissing: return refuse(.grammarModelMissing)
+            case PipelineError.grammarMemoryShort(let m): return refuse(.grammarMemoryShort(m))
+            default: return refuse(mode == .grammar ? .grammarFailed("\(error)") : .engineFailed("\(error)"))
+            }
         }
-        let attempt = Attempt(t0: t0, app: admitted.app, profile: admitted.profile, captured: captured, result: result)
+        // A grammar run can take many seconds: everything the replace steps check (frontmost app, focused element,
+        // selection) is looked at again below, after the wait, never from before it.
+        let attempt = Attempt(t0: t0, app: admitted.app, profile: admitted.profile, captured: captured, result: result, mode: mode)
         guard result.changed else { return finish(attempt, .none, notice: .noChange) }
 
         if let sel = captured.selection, admitted.profile.replace == .axFirst {
@@ -245,6 +276,14 @@ public final class TextReplacer {
             }
         }
         return await paste(attempt, &state)
+    }
+
+    /// A clipboard capture left the selection on the user's pasteboard. The grammar wait is long, so their own
+    /// clipboard goes back now (when nothing else wrote to it) and is snapshotted again right before the paste.
+    @MainActor private func releaseClipboardWhileWaiting(_ state: inout PasteboardState) {
+        guard let snap = state.snapshot, env.pasteboard.changeCount == state.expected else { return }
+        env.pasteboard.restore(snap)
+        state.snapshot = nil
     }
 
     /// The frontmost app, if chk may work in it at all, and its focused element.

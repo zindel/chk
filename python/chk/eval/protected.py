@@ -9,6 +9,8 @@ one protected token.
 import re
 from collections import Counter
 
+from chk.data.czech import strip_diacritics
+
 _UNITS = (
     r"(?:km/h|m/s|kWh|MHz|GHz|kHz|Hz|kg|mg|g|km|cm|mm|m|ml|dl|l|°C|°|%|Kč|CZK|EUR|€|\$|Kb|KB|MB|GB|TB|"
     r"min|sec|s|h|hod|ms|W|kW|V|A)"
@@ -42,27 +44,41 @@ def _trim_url(url: str) -> str:
     return url
 
 
-def protected_tokens(text: str) -> list[str]:
+def protected_spans(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, class) of every protected token, offsets in Unicode scalars of `text`; the spans
+    are disjoint and ascending. URL matches lose trailing punctuation, digit tokens lose trailing
+    punctuation and leading quotes/brackets (so the span is the token the guardrail compares)."""
     out = []
     for m in _RE.finditer(text):
-        tok = m.group(0)
-        if m.lastgroup == "url":
-            tok = _trim_url(tok)
-        elif m.lastgroup == "digits":  # whole whitespace-delimited token, minus trailing punctuation
+        start, end, kind = m.start(), m.end(), m.lastgroup
+        if kind == "url":
+            end = start + len(_trim_url(m.group(0)))
+        elif kind == "digits":  # whole whitespace-delimited token, minus trailing punctuation
+            tok = m.group(0)
+            lead = len(tok) - len(tok.lstrip("(\"'„“"))
             tok = tok.rstrip(_TRAIL).lstrip("(\"'„“")
             if not tok:
                 continue
-        out.append(tok)
+            start, end = start + lead, start + lead + len(tok)
+        out.append((start, end, kind))
     return out
 
 
-def survival(inp: str, out: str) -> tuple[int, int]:
-    """(# protected tokens of `inp` present in `out` with multiplicity, # protected tokens of `inp`)."""
-    want, have = Counter(protected_tokens(inp)), Counter(protected_tokens(out))
-    kept = sum(min(n, have[t]) for t, n in want.items())
-    return kept, sum(want.values())
+def protected_tokens(text: str) -> list[str]:
+    return [text[a:b] for a, b, _ in protected_spans(text)]
 
 
 def survives(tokens: list[str], out: str) -> bool:
     """Do all listed tokens occur verbatim in `out` (with multiplicity)? For hand-listed sets."""
     return all(out.count(t) >= n for t, n in Counter(tokens).items())
+
+
+def survives_end_to_end(token: str, out: str) -> bool:
+    """A token of the original input in the final output of the ⌃⌥G pipeline: verbatim, except that an ALL-CAPS
+    token may have gained diacritics in stage A (`NEPOSILEJ` → `NEPOSÍLEJ`): equal once the diacritics are stripped."""
+    if token in out:
+        return True
+    if protected_spans(token) != [(0, len(token), "allcaps")]:
+        return False
+    want = strip_diacritics(token)
+    return any(k == "allcaps" and strip_diacritics(out[a:b]) == want for a, b, k in protected_spans(out))

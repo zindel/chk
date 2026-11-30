@@ -1,6 +1,7 @@
 # Large data/models/artefacts stay out of git (PLAN §10/§11)
 models/*
 !models/.gitkeep
+!models/manifest.json
 python/data/*
 !python/data/eval/
 python/runs/

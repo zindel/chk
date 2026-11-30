@@ -3,7 +3,7 @@ import Foundation
 /// User settings (the launch-at-login switch lives in `SMAppService`, not here).
 public struct ChkSettings: Codable, Sendable, Equatable {
     public var diacriticsShortcut: Shortcut = .diacriticsDefault
-    /// Reserved for Phase 3: stored and shown disabled, never registered.
+    /// ⌃⌥G: fix grammar with the language model (needs the grammar model).
     public var grammarShortcut: Shortcut = .grammarDefault
     /// Minutes of inactivity after which the inference helper exits; 0 = never.
     public var idleUnloadMinutes: Int = 10

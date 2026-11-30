@@ -14,6 +14,7 @@ import json
 import statistics
 import time
 
+from chk import memguard
 from chk.data.czech import tokenize, words
 from chk.data.gecsets import DOMAINS
 from chk.data.jsonl import write_jsonl
@@ -305,4 +306,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("eval-baselines", main)

@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from chk import memguard
 from chk.data.czech import AMBIGUOUS_BASE, STRIP_MAP, strip_diacritics, words
 from chk.diacritics.infer import DEFAULT_CKPT, decoder_for, load_checkpoint, torch_logits_fn
 from chk.eval import datasets, diacritics, dictionary
@@ -223,4 +224,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("diac-eval", main, mlx=False)

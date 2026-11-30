@@ -1,0 +1,196 @@
+[
+ {
+  "name": "two lines",
+  "text": "Ahoj světe.\nDruhý řádek.",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    11
+   ],
+   [
+    12,
+    24
+   ]
+  ]
+ },
+ {
+  "name": "crlf and blank lines",
+  "text": "První.\r\nDruhý.\r\n\r\n\r\nTřetí.",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    6
+   ],
+   [
+    8,
+    14
+   ],
+   [
+    20,
+    26
+   ]
+  ]
+ },
+ {
+  "name": "lone cr and no letters",
+  "text": "Ahoj\r\r---\n   \n12 34\nVe",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    4
+   ],
+   [
+    20,
+    22
+   ]
+  ]
+ },
+ {
+  "name": "indentation is trimmed",
+  "text": "   Odsazený text  \n\tDalší ",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    3,
+    16
+   ],
+   [
+    20,
+    25
+   ]
+  ]
+ },
+ {
+  "name": "empty text",
+  "text": "",
+  "max_chunk": 400,
+  "chunks": []
+ },
+ {
+  "name": "only whitespace and symbols",
+  "text": " \n 😀 \n",
+  "max_chunk": 400,
+  "chunks": []
+ },
+ {
+  "name": "emoji zwj counts scalars",
+  "text": "Ahoj 👨‍👩‍👧 světe.\nNový 😀 řádek",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    17
+   ],
+   [
+    18,
+    30
+   ]
+  ]
+ },
+ {
+  "name": "nfd text counts combining marks",
+  "text": "Néco se stalo.\nDalš́i",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    15
+   ],
+   [
+    16,
+    23
+   ]
+  ]
+ },
+ {
+  "name": "long paragraph, abbreviations, ordinals, ellipsis, quotes",
+  "text": "Včera jsme byli s J. Novákem u pana ing. Dvořáka a probírali jsme např. rozpočet na příští rok a také tzv. malé opravy. Pak jsme šli na oběd do restaurace na rohu, kde nám řekli, že mají zavřeno, protože majitel odjel na dovolenou do Chorvatska. Je to na straně č. 5 a v příloze to najdete také. Co teď?! Nevím… Počkej, řekl: „Ahoj.“ Potom odešel a už se nevrátil, i když jsme na něj čekali celé odpoledne. Konec 5. Května byl klidný.",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    333
+   ],
+   [
+    334,
+    434
+   ]
+  ],
+  "sentences": [
+   "Včera jsme byli s J. Novákem u pana ing. Dvořáka a probírali jsme např. rozpočet na příští rok a také tzv. malé opravy.",
+   "Pak jsme šli na oběd do restaurace na rohu, kde nám řekli, že mají zavřeno, protože majitel odjel na dovolenou do Chorvatska.",
+   "Je to na straně č. 5 a v příloze to najdete také.",
+   "Co teď?!",
+   "Nevím…",
+   "Počkej, řekl: „Ahoj.“",
+   "Potom odešel a už se nevrátil, i když jsme na něj čekali celé odpoledne.",
+   "Konec 5. Května byl klidný."
+  ]
+ },
+ {
+  "name": "paragraph of exactly 400 scalars",
+  "text": "slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slox",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    400
+   ]
+  ]
+ },
+ {
+  "name": "401 scalars without a boundary stays whole",
+  "text": "slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo slovo sloxy",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    401
+   ]
+  ]
+ },
+ {
+  "name": "sentences grouped to at most 300",
+  "text": "Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa bbb. Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc ddd. Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee Eee fff.",
+  "max_chunk": 320,
+  "chunks": [
+   [
+    0,
+    305
+   ],
+   [
+    306,
+    458
+   ]
+  ]
+ },
+ {
+  "name": "a sentence longer than the limit is kept whole",
+  "text": "Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa Aaa bbb. Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc Ccc ddd.",
+  "max_chunk": 100,
+  "chunks": [
+   [
+    0,
+    152
+   ],
+   [
+    153,
+    305
+   ]
+  ]
+ },
+ {
+  "name": "lowercase after a full stop is no boundary",
+  "text": "Viz tabulka. a další text pokračuje stále Viz tabulka. a další text pokračuje stále Viz tabulka. a další text pokračuje stále ",
+  "max_chunk": 400,
+  "chunks": [
+   [
+    0,
+    125
+   ]
+  ]
+ }
+]

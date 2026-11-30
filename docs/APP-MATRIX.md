@@ -1,4 +1,4 @@
-# App matrix (Phase 2: ⌃⌥D, diacritics only)
+# App matrix (Phase 2: ⌃⌥D; Phase 3: ⌃⌥G)
 
 One row per app. Each run records the date, the macOS version and the capture and
 replace paths that were used. The History window shows that path on every entry as
@@ -94,6 +94,55 @@ itself (about 100 ms).
 | Alacritty | `org.alacritty` | | | | todo | |
 | Terminal | `com.apple.Terminal` | | | | todo | |
 | nvim headless | — | — | automated: `make nvim-test` (27 checks) | 2026-11-29 | pass | stub filter for the edge cases, plus one run with the real `chk-cli` |
+
+## Grammar (⌃⌥G, Phase 3)
+
+⌃⌥G uses the same capture and replace path as ⌃⌥D, so this table repeats only the two
+apps that Phase 3 acceptance names, plus one clipboard app. The cancel, busy and
+clipboard cases are automated with fake apps in
+`app/Tests/ChkTextIOTests/GrammarReplacerTests.swift`.
+
+Before the first run: install the model from the menu ("Download grammar model…",
+Settings shows the progress), or run `make install-model` on a development machine.
+
+Test text (typed, not pasted):
+
+```
+Vcera jsem byl v obchode a koupil jsem si novy boty. Myslim ze to bylo moc drahe.
+```
+
+Expected: stage A restores the diacritics, and stage B adds at most punctuation and
+one-character word fixes, typically the comma in *Myslím, že* and possibly *nové
+boty*. No word is added, removed or reordered.
+
+1. Copy `KLIPBOARD` in TextEdit, as in the steps above.
+2. Type the text, select all of it and press ⌃⌥G. The HUD shows "Grammar… (Esc
+   cancels)" while the model works.
+3. Pass: the selection is replaced in place, focus stays, and ⌘V afterwards pastes
+   `KLIPBOARD`.
+4. History shows the entry in grammar mode, with any rejected chunks and their reasons.
+5. **Cancel.** Select a three-paragraph text, press ⌃⌥G and then Esc while the HUD
+   shows progress. Expected: "Cancelled — nothing was changed", the text is unchanged,
+   and ⌘V still pastes `KLIPBOARD`.
+6. **Esc late.** Press Esc right after the progress HUD disappears. Expected: the
+   result is pasted normally, and the clipboard is restored.
+7. **Second press.** Press ⌃⌥G again while a run is in progress. Expected: "chk is busy
+   — Esc cancels the running correction".
+
+| app | bundle id | expected path | observed path | steps 2–4 | cancel / late Esc / second press | date | status | notes |
+|---|---|---|---|---|---|---|---|---|
+| Slack | `com.tinyspeck.slackmacgap` | ax → clipboard | | | | | todo | Phase 3 acceptance; also a two-line message (⇧↩) |
+| Mail | `com.apple.mail` | ax → ax | | | | | todo | Phase 3 acceptance |
+| Telegram | `ru.keepcoder.Telegram` | ax → ax | | pass | not tested | 2026-11-30 | pass | user test: replaced in place, the clipboard stays untouched; the case reviewed for the late Esc |
+| Neovim (`<leader>cg`, `:ChkGrammar`) | — | `chk-cli grammar -` | | | — | | todo | one `u` undoes it; ⌃C in `chk-cli grammar -` cancels the helper's generation |
+| nvim headless | — | stub filter | automated: `make nvim-test` (37 checks, both modes) | | — | 2026-11-30 | pass | |
+
+| grammar check | how | date | status | notes |
+|---|---|---|---|---|
+| Model download | menu "Download grammar model…" on a machine without the model; Settings shows progress; Cancel download leaves no partial model in `~/Library/Application Support/chk/models/` | | todo | sha256 per file; automated against `file://` fixtures in `app/Tests/ChkCoreTests/ModelStoreTests.swift` |
+| Model missing | remove the model, press ⌃⌥G | | todo | notice "Grammar model not installed — menu: Download grammar model…" |
+| Idle unload frees the LLM | idle 1 min, one ⌃⌥G, wait 70 s, `pgrep chk-inference` is empty | | todo | the LLM's memory goes with the helper |
+| No manifest.plist warning | Console, subsystem of the helper, during the first ⌃⌥G | | todo | an MLX bundle-loader warning seen once during development, not yet explained |
 
 ## Global checks
 

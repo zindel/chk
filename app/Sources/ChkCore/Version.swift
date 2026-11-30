@@ -5,10 +5,10 @@ public struct ChkVersion: Sendable, Equatable {
     public let name: String
     public let phase: Int
 
-    public static let current = ChkVersion(name: "chk", phase: 2)
+    public static let current = ChkVersion(name: "chk", phase: 3)
 
     /// Release number of the app bundle and the pipeline (`CFBundleShortVersionString`, eval-log `versions.pipeline`).
-    public static let release = "0.2.0"
+    public static let release = "0.3.0"
 
     public var description: String { "\(name) \(Self.release) (phase \(phase))" }
 

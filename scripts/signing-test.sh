@@ -79,6 +79,12 @@ expect "build from a test keychain" env CHK_KEYCHAIN="$K1" "$root/scripts/build-
 [[ "$(bid)" == "io.github.zindel.chk.test" ]] && ok ".test bundle id" || bad "bundle id $(bid)"
 grep -q 'signed with "chk Local Dev (test)", leaf [0-9a-f]\{12\}' "$T/out" && ok "prints identity and leaf" || bad "prints identity and leaf"
 codesign -dv "$CHK_APP_OUT/Contents/Helpers/chk-cli" >"$T/cs" 2>&1; grep -q '^Identifier=io.github.zindel.chk.cli.test$' "$T/cs" && ok "helper id has .test" || bad "helper id has .test"
+# only the resource bundles the helper needs (not the test bundles of the release directory), next to chk-cli and in the XPC service
+want=$'mlx-swift_Cmlx.bundle\nswift-transformers_Hub.bundle'
+for d in "$CHK_APP_OUT/Contents/Helpers" "$CHK_APP_OUT"/Contents/XPCServices/*/Contents/Resources; do
+  have="$(cd "$d" && ls -d *.bundle 2>/dev/null | sort)"
+  [[ "$have" == "$want" ]] && ok "bundles in ${d#$CHK_APP_OUT/}: exactly the two the helper needs" || bad "bundles in ${d#$CHK_APP_OUT/}: $(echo $have)"
+done
 run_t 10 "$CHK_APP_OUT/Contents/MacOS/chk"; rc=$?
 [[ $rc -eq 3 ]] && grep -q "test build" "$T/out" && ok "the .test build refuses to start (exit 3)" || bad "the .test build did not refuse (status $rc)"
 refused "install-app refuses the .test bundle" "marks a test build" env CHK_KEYCHAIN="$K1" CHK_INSTALL_DIR="$T/inst" CHK_BIN_DIR="$T/bin" "$root/scripts/install-app.sh"

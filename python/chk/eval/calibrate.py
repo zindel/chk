@@ -25,6 +25,7 @@ import json
 import time
 from dataclasses import asdict
 
+from chk import memguard
 from chk.data.czech import tokenize
 from chk.data.sampling import pick
 from chk.eval import datasets, gec
@@ -194,4 +195,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("judge-calibrate", main)

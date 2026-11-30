@@ -55,7 +55,11 @@ public final class SystemKeyPoster: KeyPoster {
 public struct SystemClock: Clock {
     public init() {}
     public func nowMs() -> Int { Int(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
-    public func sleep(ms: Int) async { try? await Task.sleep(nanoseconds: UInt64(max(0, ms)) * 1_000_000) }
+    /// Always the full time, also in a cancelled task: the callers wait for another app to copy or paste.
+    public func sleep(ms: Int) async {
+        let ns = UInt64(max(0, ms)) * 1_000_000
+        await Task.detached { try? await Task.sleep(nanoseconds: ns) }.value
+    }
 }
 
 // MARK: Accessibility

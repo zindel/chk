@@ -8,6 +8,7 @@ in `python/runs/` and in git. Methods and metric definitions: `docs/PLAN.md` §7
 |---|---|---|---|---|---|---|
 | 2026-11-28 | Phase 0 baselines | identity 52.80, dictionary **95.81**, Qwen3-1.7B 0-shot 54.20 | 54.19 / **92.98** / 56.46 | Qwen3-1.7B 0-shot 37.38, 3-shot 37.38 | 69.2 / 67.5 | Qwen diacritics: 73–82 % of outputs unchanged; 0-shot GEC echoes the prompt on 80 % (stripped before scoring) |
 | 2026-11-29 | Phase 1 diacritics tagger (4.81 M, fp32 Core ML) | **98.17** (target 99.0) | **96.82** (target 97.5) | — | — | **accepted as stage A v1, accuracy targets missed**; parity 2024/2024, p95 63 ms / 2 000 chars (≤ 100), model + dictionary 30.05 MB (≤ 32); correct input left unchanged in 98.8 / 98.6 % of sentences |
+| 2026-11-30 | Phase 3 grammar v0: stage A + zero-shot Qwen3-1.7B 4-bit + guardrails + edit filter | — | — | learner **50.88** (stage A alone 41.73; 4B 57.50) | **74.0** (target 90) | **no-op target missed, accepted; target moves to Phase 4**; adversarial protected tokens 173/173; Swift = Python final output 99/100; p50 1.6 s chat sentence / 16.5 s 3-paragraph email |
 
 ### How to read the Phase 0 numbers
 
@@ -43,6 +44,39 @@ in `python/runs/` and in git. Methods and metric definitions: `docs/PLAN.md` §7
   are 30.05 MB, within the ≤ 32 MB budget.
 - **Decision.** Accepted as stage A v1 with the misses recorded; the targets stay, and
   the improvements are tabled in `docs/PLAN.md` §5.1.
+
+### How to read the Phase 3 numbers
+
+- **Sets.** These are dev sets only: 300 GECCC learner sentences, 100 informal web
+  sentences, and 300 already-correct sentences (150 Wikipedia, 150 GECCC) for no-op.
+  With 300 sentences a difference of 2–3 F0.5 points is within noise. "no-op %" counts
+  the already-correct sentences returned exactly unchanged, so a diacritics-only change
+  counts as a failure too: stage A alone scores 93.7 %.
+- **The trade-off.** The model alone changes a third or more of correct text (1.7B
+  64.0 %, 4B 53.0 %). The chunk guardrails barely help (about 2 % of chunks are
+  rejected). The edit filter does most of the work: 1.7B goes from 64.7 to 74.0 %
+  no-op, and learner F0.5 rises from 49.9 to 50.9 because the dropped rewrites were
+  mostly wrong. Every setting that reaches 90 % no-op keeps almost nothing of stage B,
+  so its F0.5 is close to stage A's 41.7. Token-margin confidence gating
+  (`make gec-confidence`, research only, not shipped) reaches 91 % no-op at learner
+  F0.5 43.5 on 1.7B, and 90.7 % at 46.1 on 4B.
+- **Why 1.7B ships.** 4B is about 7 points better on learner F0.5 after the filter,
+  but it is 2.3× slower (36.9 s against 16.5 s for a three-paragraph email), peaks at
+  2.8 GB against 1.6 GB, and is worse on no-op. The stricter prompt `gec-v2` gained
+  3 points of no-op and lost 1 point of F0.5, which is not a clear win, so `gec-v1`
+  ships.
+- **Latency.** The `bench-b` block measures the shipped runtime (MLX Swift, the whole
+  pipeline). Decode speed is about 50 tok/s on 1.7B. The time grows with the number of
+  chunks, about 2.5–3 s per chunk. The mlx-lm numbers of the bake-off are of the same
+  order (51.8 tok/s).
+- **Parity.** Every layer of the pipeline gives the same result in Swift and Python.
+  The two raw differences come from the two runtimes generating different tokens, and
+  only one of them reaches the final output (a missing trailing period).
+- **Judge.** The opt-in judge on informal text (`make gec-judge`) was not run; the
+  judge is still uncalibrated (Phase 0), and the decision rests on m2scorer and no-op.
+- **Decision.** The user accepted grammar v0 with the no-op miss recorded (74.0 %
+  against 90 %); the target moves to Phase 4, where fine-tuning has to teach the model
+  to leave correct text alone (`docs/PLAN.md` §15).
 
 <!-- baselines:begin -->
 ### Baselines — 2026-11-28 (run `python/runs/2026-11-28-baselines`, 891 s wall)
@@ -208,3 +242,124 @@ Hardest confusions on diac-informal-test (gold→predicted, count): `á->a` 82, 
 
 Tagger speed in this harness (PyTorch MPS, batches of 64 windows, slowest of the sets): 75263 chars/s.
 <!-- diacritics:end -->
+
+<!-- gec-bakeoff:begin -->
+### Stage B bake-off — 2026-11-30 (run `python/runs/2026-11-30-gec-shipped`)
+
+Reference pipeline (`chk.gec.pipeline`), 3-shot prompt `gec-v1`, greedy, thinking off, output budget 1.5 × input tokens + 16, one chunk at a time, mlx-lm. Sets (dev data): learner = gec-geccc-dev Second Learners, n = 300; informal = Natives Web Informal, n = 100; noop = 150 Wikipedia + 150 GECCC-dev already-correct sentences. Sample filter: tok_ok (regex tokenisation equals the M2 tokens), 15–300 characters; deterministic hash pick. Chunk guardrails: Levenshtein ≤ 0.25, words in [0.8, 1.2]; edit filter: punct=all,word<=1.
+
+**Quality** (learner: official m2scorer P / R / F0.5 in %, own scorer F0.5; no-op % = already-correct sentences returned unchanged, total / Wikipedia half / GECCC half; informal: official F0.5)
+
+| system | learner P / R / F0.5 | own F0.5 | no-op % | informal F0.5 |
+|---|---|---|---|---|
+| copy source | 100.00 / 0.00 / 0.00 | 0.00 | 100.0 (100.0 / 100.0) | 0.00 |
+| stage A only | 63.37 / 17.64 / 41.73 | 40.78 | 93.7 (98.0 / 89.3) | 40.88 |
+| Qwen3-1.7B 4-bit: stage A + model, raw | 60.45 / 30.46 / 50.51 | 44.13 | 64.0 (68.7 / 59.3) | 50.41 |
+| Qwen3-1.7B 4-bit: stage A + model + chunk guardrails | 60.61 / 29.17 / 49.86 | 43.78 | 64.7 (69.3 / 60.0) | 49.77 |
+| Qwen3-1.7B 4-bit: stage A + model + guardrails + edit filter | 64.53 / 27.56 / 50.88 | 46.48 | 74.0 (79.3 / 68.7) | 51.24 |
+| Qwen3-4B-Instruct-2507 4-bit: stage A + model, raw | 64.34 / 46.16 / 59.64 | 51.81 | 53.0 (55.3 / 50.7) | 56.09 |
+| Qwen3-4B-Instruct-2507 4-bit: stage A + model + chunk guardrails | 64.27 / 43.11 / 58.53 | 51.25 | 56.0 (58.0 / 54.0) | 55.62 |
+| Qwen3-4B-Instruct-2507 4-bit: stage A + model + guardrails + edit filter | 66.60 / 37.18 / 57.50 | 52.73 | 68.3 (73.3 / 63.3) | 59.20 |
+
+**Chunks** (learner + noop sets; % of chunks)
+
+| model | chunks | rejected | by reason | truncated | leaked | texts with fallback | edits kept / dropped |
+|---|---|---|---|---|---|---|---|
+| Qwen3-1.7B 4-bit | 600 | 2.3 | protected_tokens 1.0, levenshtein_ratio 0.8, word_ratio 0.5 | 0.0 | 0.0 | 2.3 | 0 / 0 |
+| Qwen3-1.7B 4-bit + edit filter | 600 | 0.2 | protected_tokens 0.2 | 0.0 | 0.0 | 0.2 | 257 / 182 |
+| Qwen3-4B-Instruct-2507 4-bit | 600 | 5.5 | levenshtein_ratio 2.2, protected_tokens 1.8, word_ratio 1.5 | 0.0 | 0.0 | 5.5 | 0 / 0 |
+| Qwen3-4B-Instruct-2507 4-bit + edit filter | 600 | 0.2 | protected_tokens 0.2 | 0.0 | 0.0 | 0.2 | 414 / 337 |
+
+**Speed** (mlx-lm, single stream, this M1; learner sentences)
+
+| model | tokens / Czech word | decode tok/s | median s / sentence | prompt tokens | generated tokens |
+|---|---|---|---|---|---|
+| Qwen3-1.7B 4-bit | – | 51.8 | 1.25 | 323 | 23 |
+| Qwen3-4B-Instruct-2507 4-bit | – | 22.7 | 3.72 | 319 | 23 |
+
+**Edit-policy sweep, Qwen3-1.7B 4-bit** (the cached generations re-guarded; no-op % total (Wikipedia / GECCC); learner and informal official m2scorer P / R / F0.5)
+
+| edit policy | no-op % | learner P / R / F0.5 | informal F0.5 |
+|---|---|---|---|
+| chunk guardrails only | 64.7 (69.3 / 60.0) | 60.61 / 29.17 / 49.86 | 49.77 |
+| punct=none,word<=0 | 90.7 (96.7 / 84.7) | 63.37 / 17.64 / 41.73 | 40.88 |
+| punct=all,word<=0 | 83.0 (90.0 / 76.0) | 63.42 / 21.60 / 45.72 | 52.31 |
+| punct=comma,word<=0 | 88.0 (94.0 / 82.0) | 64.71 / 20.16 / 44.88 | 51.49 |
+| punct=all,word<=1 **(shipped)** | 74.0 (79.3 / 68.7) | 64.53 / 27.56 / 50.88 | 51.24 |
+| punct=all,word<=2 | 71.7 (77.3 / 66.0) | 62.53 / 28.10 / 50.22 | 51.20 |
+| punct=all,word<=3 | 70.0 (76.0 / 64.0) | 61.61 / 28.67 / 50.10 | 50.08 |
+| punct=comma,word<=1 | 78.3 (82.7 / 74.0) | 65.53 / 26.26 / 50.44 | 49.68 |
+| punct=comma,word<=2 | 76.0 (80.7 / 71.3) | 63.34 / 26.80 / 49.77 | 50.10 |
+| punct=none,word<=1 | 80.7 (84.7 / 76.7) | 64.04 / 23.17 / 47.34 | 41.06 |
+| punct=none,word<=2 | 78.3 (82.7 / 74.0) | 61.68 / 23.52 / 46.56 | 41.86 |
+
+**Edit-policy sweep, Qwen3-4B-Instruct-2507 4-bit** (the cached generations re-guarded; no-op % total (Wikipedia / GECCC); learner and informal official m2scorer P / R / F0.5)
+
+| edit policy | no-op % | learner P / R / F0.5 | informal F0.5 |
+|---|---|---|---|
+| chunk guardrails only | 56.0 (58.0 / 54.0) | 64.27 / 43.11 / 58.53 | 55.62 |
+| punct=none,word<=0 | 90.0 (95.3 / 84.7) | 63.37 / 17.64 / 41.73 | 40.88 |
+| punct=all,word<=0 | 81.0 (86.7 / 75.3) | 62.39 / 23.72 / 47.05 | 57.30 |
+| punct=comma,word<=0 | 86.7 (92.0 / 81.3) | 62.67 / 21.39 / 45.21 | 55.94 |
+| punct=all,word<=1 | 68.3 (73.3 / 63.3) | 66.60 / 37.18 / 57.50 | 59.20 |
+| punct=all,word<=2 | 64.0 (67.3 / 60.7) | 65.92 / 39.69 / 58.22 | 58.47 |
+| punct=all,word<=3 | 62.7 (66.0 / 59.3) | 65.18 / 40.92 / 58.27 | 56.09 |
+| punct=comma,word<=1 | 73.0 (77.3 / 68.7) | 67.25 / 34.84 / 56.70 | 59.38 |
+| punct=comma,word<=2 | 68.3 (70.7 / 66.0) | 66.47 / 37.37 / 57.51 | 58.03 |
+| punct=none,word<=1 | 75.3 (78.7 / 72.0) | 66.84 / 29.68 / 53.45 | 49.78 |
+| punct=none,word<=2 | 70.7 (72.0 / 69.3) | 65.89 / 31.79 / 54.25 | 49.02 |
+
+**Prompt variants, Qwen3-1.7B 4-bit** (the stricter `gec-v2` was not a clear win; `gec-v1` ships)
+
+| prompt | edit policy | no-op % | learner P / R / F0.5 | informal F0.5 |
+|---|---|---|---|---|
+| gec-v1 | chunk guardrails only | 64.7 | 60.61 / 29.17 / 49.86 | 49.77 |
+| gec-v1 | punct=all,word<=1 | 74.0 | 64.53 / 27.56 / 50.88 | 51.24 |
+| gec-v2 | chunk guardrails only | 71.0 | 60.45 / 27.33 / 48.66 | 50.69 |
+| gec-v2 | punct=all,word<=1 | 77.0 | 64.35 / 26.37 / 49.96 | 50.91 |
+<!-- gec-bakeoff:end -->
+
+<!-- bench-b:begin -->
+### Stage B latency — 2026-11-30 (run `python/runs/2026-11-30-bench-b`)
+
+`chk-cli bench --stage b`: warm file cache, idle GPU, 5 sequential pipeline runs (stage A + chunker + stage B + guardrails) after a warm-up; cold_load_ms is the first model load of this process; first_generation_ms is the first pipeline run after it.
+
+**Load and memory** (MB)
+
+| model | cold load ms | first generation ms | resident after load | MLX active | MLX peak |
+|---|---|---|---|---|---|
+| qwen3-1.7b-4bit | 564 | 1625 | 1147 | 968 | 1580 |
+| qwen3-4b-instruct-2507-4bit | 839 | 3999 | 2175 | 2265 | 2834 |
+
+**Pipeline latency** (stage A + chunker + stage B + guardrails, warm)
+
+| model | scenario | chars | chunks | p50 ms | p95 ms | prefill tok/s | decode tok/s |
+|---|---|---|---|---|---|---|---|
+| qwen3-1.7b-4bit | chat sentence | 94 | 1 | 1598 | 1598 | 428 | 51.5 |
+| qwen3-1.7b-4bit | 100-word message | 605 | 2 | 7195 | 7293 | 438 | 50.3 |
+| qwen3-1.7b-4bit | 3-paragraph email | 1206 | 6 | 16464 | 16479 | 435 | 50.1 |
+| qwen3-4b-instruct-2507-4bit | chat sentence | 94 | 1 | 3944 | 3954 | 160 | 22.0 |
+| qwen3-4b-instruct-2507-4bit | 100-word message | 605 | 2 | 17100 | 17416 | 163 | 23.1 |
+| qwen3-4b-instruct-2507-4bit | 3-paragraph email | 1206 | 6 | 36888 | 36903 | 172 | 23.3 |
+<!-- bench-b:end -->
+
+<!-- grammar-crosscheck:begin -->
+### Swift vs Python grammar pipeline — 2026-11-30 (run `python/runs/2026-11-30-grammar-crosscheck`)
+
+`make grammar-crosscheck`: 100 learner-dev sentences through `chk-cli grammar-batch` (MLX Swift) and the Python pipeline on the cached mlx-lm generations, plus the protected-token survival of the full pipeline on `guardrail-adversarial`.
+
+| comparison | identical | share % |
+|---|---|---|
+| stage A output (Core ML vs PyTorch) | 100 / 100 | 100.0 |
+| stage B raw output (MLX Swift vs mlx-lm) | 98 / 100 | 98.0 |
+| guardrail rejections | 100 / 100 | 100.0 |
+| final output | 99 / 100 | 99.0 |
+| protected spans and chunks, real text | 2820 / 2820 | 100.0 |
+| edit filter on cached model answers | 1384 / 1384 | 100.0 |
+
+Raw outputs differ only where the two runtimes generate different tokens; every other layer is identical.
+
+| adversarial set | texts | protected tokens | texts all kept % | token survival % |
+|---|---|---|---|---|
+| guardrail-adversarial, full Swift pipeline | 100 | 173 | 100.0 | 100.0 |
+<!-- grammar-crosscheck:end -->

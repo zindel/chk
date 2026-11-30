@@ -111,7 +111,8 @@ def test_summary_counts_and_progress():
     assert s["subsets"] == {"user_diacritics": 2, "model_confirmed": 4}
     assert s["labels"] == {"accepted_unchanged": 3, "accepted_session": 2, "edited_later": 1}
     assert s["progress"] == "6/600 (dev 3/300, test 3/300)"  # every gold-bearing label counts
-    assert s["counters"]["ignored_non_diacritics"] == 1
+    assert "ignored_non_diacritics" not in s["counters"]  # a grammar record goes to gec-own now
+    assert s["gec"]["records"] == 1
     assert s["counters"]["skipped_duplicates"] == 1
 
 
@@ -140,7 +141,8 @@ def test_cli_writes_the_files_and_the_summary(tmp_path, capsys):
     assert summary["counters"]["unsupported_schema"] == 1
     assert list(summary["counters"]) == sorted(summary["counters"])
     text = capsys.readouterr().out
-    assert "ignored 1 non-diacritics (grammar) records" in text
+    assert (out / "gec-own.jsonl").exists()
+    assert '"gec"' in text
     # the item format of the public sets: id, text (gold), input (stripped)
     for r in read_jsonl(out / "diac-own-dev.jsonl"):
         assert own.strip_diacritics(r["text"]) == r["input"]
@@ -161,13 +163,67 @@ def test_swift_writer_output_is_readable(tmp_path):
     records, stats = own.read_log(log)
     assert stats["malformed_lines"] == 0 and stats["signals_for_unknown_id"] == 0
     sig = {r["id"][-1]: r["signal"] for r in records}
-    assert sig == {"1": "accepted_unchanged", "2": "undone", "3": "edited_later", "4": "unknown"}
+    assert sig == {
+        "1": "accepted_unchanged",
+        "2": "undone",
+        "3": "edited_later",
+        "4": "unknown",
+        "5": "unknown",
+    }
     assert records[0]["schema"] == 1 and records[0]["app"]["capture"] == "ax"
     result = own.build(records)
     gold = sorted(r["text"] for r in result["sets"]["dev"] + result["sets"]["test"])
     # record 4 (replace "none", no signal) is not accepted; 1 and 3 are
     assert gold == ["Ahoj, doufám že se máte dobře", "Děkuji moc za pomoc"]
     assert [n["signal"] for n in result["sets"]["negatives"]] == ["undone"]
+    # record 5 is the grammar record the Swift writer produces: it goes to gec-own, not to the diacritics sets
+    (g,) = result["sets"]["gec"]
+    assert (
+        g["id"] == fid_swift(5)
+        and g["stage_a_output"].endswith("dlouhý den")
+        and g["output"].endswith("den.")
+    )
+    assert g["rejected_chunks"] == [
+        {"chunk": 1, "reason": "levenshtein_ratio", "value": 0.31, "threshold": 0.25}
+    ]
+    assert g["fallback"] == "none" and not g["flagged"]
+
+
+def fid_swift(n: int) -> str:
+    return f"01JD{n:022d}"
+
+
+def test_gec_own_lists_flagged_records_first_and_keeps_the_guardrail_data(tmp_path):
+    def g(n, signal, later=None):
+        return {
+            "schema": own.SCHEMA, "kind": "correction", "id": fid(n), "mode": "grammar", "input": f"in{n}",
+            "stage_a_output": f"a{n}", "final_output": f"out{n}", "signal": signal, "later_text": later,
+            "guardrails": {"rejected_chunks": [{"chunk": 0, "reason": "word_ratio"}], "fallback": "diacritics_only"},
+            "app": {"bundle_id": "b", "replace": "ax"},
+        }  # fmt: skip
+
+    records = [
+        g(1, "accepted_unchanged"),
+        g(2, "undone"),
+        g(3, "unknown"),
+        g(4, "edited_later", {"text": "mine"}),
+        g(5, "rejected"),
+    ]
+    res = own.build(records)
+    assert [r["id"] for r in res["sets"]["gec"]] == [
+        fid(n) for n in (2, 4, 5, 1, 3)
+    ]  # flagged first, log order within
+    assert [r["flagged"] for r in res["sets"]["gec"]] == [True, True, True, False, False]
+    assert res["sets"]["gec"][1]["later_text"] == "mine"
+    assert res["summary"]["gec"] == {
+        "records": 5, "flagged": 3, "fallbacks": 5, "target": 300, "progress": "5/300",
+    }  # fmt: skip
+    assert res["sets"]["dev"] == res["sets"]["test"] == [] and res["sets"]["negatives"] == []
+    own.main(["--log-dir", str(_log(tmp_path, records)), "--out-dir", str(tmp_path / "out")])
+    rows = [
+        json.loads(x) for x in (tmp_path / "out" / "gec-own.jsonl").read_text(encoding="utf8").splitlines()
+    ]
+    assert rows[0]["input"] == "in2" and rows[0]["fallback"] == "diacritics_only"
 
 
 def _log(tmp_path, lines):

@@ -940,9 +940,7 @@ Gatekeeper shows no warnings; `spctl --assess` passes.
 
 ## 14. Open questions
 
-None open; the questions of the first draft are answered in §15.
-
----
+None open; the questions so far are answered in §15.
 
 ## 15. Decisions log (answers received 2026-11-28)
 
@@ -1106,3 +1104,52 @@ Phase 2 outcomes (2026-11-29; design as built in `docs/ARCHITECTURE.md`, matrix 
   and Telegram both hit this.
 - **Encoder error detection (mmBERT), 2026-11-29:** the user's decision is that this is
   optional for Phase 4, to be considered later (§12, Phase 4, "Optional, not scheduled").
+
+Phase 3 outcomes (2026-11-30; numbers in `docs/RESULTS.md`, design as built in
+`docs/ARCHITECTURE.md`):
+
+- **No-op target missed.** On 300 already-correct dev sentences, the shipped pipeline
+  leaves 74.0 % unchanged; the target is 90 %. Learner F0.5 is 50.9, against 41.7 for
+  stage A alone. **User decision (2026-11-30): grammar v0 is accepted with the miss
+  recorded; the no-op target moves to Phase 4** (fine-tuning), as with stage A in
+  Phase 1. The other acceptance checks:
+  - protected tokens survive on 100 % of `guardrail-adversarial` (173 of 173);
+  - latency is recorded (`make bench-b`);
+  - the prompt parity test, Swift == Python, passes;
+  - ⌃⌥G works in Telegram (user test, clipboard untouched); Slack and Mail are still
+    to be checked by hand (`docs/APP-MATRIX.md`).
+- **Bake-off candidates.** Qwen3-1.7B 4-bit and Qwen3-4B-Instruct-2507 4-bit.
+  EuroLLM-1.7B and Salamandra-2B were dropped because neither has a pre-quantised
+  4-bit MLX checkpoint, and the phase used only ready-made 4-bit MLX models.
+- **Shipped grammar v0** (manager decision): Qwen3-1.7B 4-bit, the 3-shot prompt
+  `gec-v1`, greedy decoding with thinking off, conservative chunk guardrails, and an
+  **edit filter**, which keeps only punctuation edits and word substitutions of one
+  character. The filter was added beyond §5.3 because the guardrails alone rejected
+  only about 2 % of chunks while the model changed a third of correct text. 4B scores
+  +7 F0.5 but is 2.3× slower, needs 2.8 GB, and is worse on no-op. A stricter
+  prompt (`gec-v2`) and token-margin confidence gating were measured and not adopted:
+  gating reaches 90 % no-op only at F0.5 43–46. `python/chk/gec/confidence.py` stays
+  as dev-only research.
+- **Dependencies.** Stage B uses mlx-swift-lm 3.33.0 and swift-transformers 1.3.5, the
+  first third-party Swift packages, pinned exactly. They are linked only by the helper
+  and `chk-cli`. `make fetch` also resolves SwiftPM, so every other target stays
+  offline. The build needs the Metal toolchain for MLX's `default.metallib`.
+- **Model delivery.** The grammar model is not bundled. The user downloads it from the
+  menu. The source is the `grammar` artefact of `models/manifest.json`: a pinned
+  Hugging Face revision of `mlx-community/Qwen3-1.7B-4bit` with a sha256 for each
+  file. The download is staged and moved into place in one step. It is the app's only
+  network access. `models/manifest.json` is now tracked in git.
+- **Memory rules** (after the kernel panic of 2026-11-29: a confidence-margin job grew
+  to 11.9 GB next to an 8.6 GB VM). Every model job runs under a guard: an MLX memory
+  and cache limit, and a watchdog that stops the job cleanly or exits 75. Every
+  model make target first runs the `scripts/memcheck.sh` preflight, and jobs run one
+  at a time (`AGENTS.md`). In the app, the helper refuses to load the LLM when memory
+  is short. The margin computation no longer builds full-vocabulary logits.
+- **Cancel scope.** Esc cancels only the wait for the model. Capture, paste and
+  clipboard restore always run to the end, so a late Esc can never paste the old
+  clipboard (a review finding).
+- **Network outside `make fetch` during the implementation:** one look-up of GitHub
+  release metadata to choose the MLX versions, and the first SwiftPM resolve. Both are
+  now covered by `make fetch`.
+- **Not explained:** a `manifest.plist` warning from the MLX bundle loader, seen once;
+  it is a manual check in `docs/APP-MATRIX.md`.

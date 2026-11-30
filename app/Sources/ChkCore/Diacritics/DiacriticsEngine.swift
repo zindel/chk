@@ -27,16 +27,8 @@ public final class DiacriticsEngine: Sendable {
             }
             return dir
         }
-        let exeDir = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
-            .resolvingSymlinksInPath().deletingLastPathComponent()
-        var candidates: [URL] = []
-        for start in [URL(fileURLWithPath: fm.currentDirectoryPath), exeDir] {
-            var dir = start
-            for _ in 0..<8 {
-                candidates.append(dir.appendingPathComponent("models/diacritics"))
-                dir = dir.deletingLastPathComponent()
-            }
-        }
+        let exeDir = Checkout.executableDirectory
+        var candidates = Checkout.candidates("models/diacritics")
         // An installed app carries the model in its inference helper (`make install-app`).
         let helper = "XPCServices/io.github.zindel.chk.inference.xpc/Contents/Resources/diacritics"
         candidates.append(exeDir.deletingLastPathComponent().appendingPathComponent(helper))  // chk.app/Contents/Helpers/chk-cli

@@ -15,6 +15,7 @@ from pathlib import Path
 import coremltools as ct
 import numpy as np
 
+from chk import memguard
 from chk.data.jsonl import read_jsonl, write_jsonl
 from chk.diacritics.infer import decoder_for, load_checkpoint, torch_logits_fn
 from chk.diacritics.restore import PAD, WINDOW
@@ -141,4 +142,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("diac-parity", main, mlx=False)

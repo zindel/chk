@@ -16,6 +16,23 @@ import Testing
             appName: "TextEdit", capture: "ax", replace: "ax", input: "kava \(i)", output: "káva \(i)")
     }
 
+    @Test func aGrammarEntryKeepsItsRejectionsAndAnOldFileStillLoads() throws {
+        let url = tempDir().appendingPathComponent("history.json")
+        let store = HistoryStore(url: url)
+        var e = entry(1)
+        e.mode = "grammar"
+        e.rejections = ["chunk 2: levenshtein_ratio 0.41 (limit 0.25)"]
+        e.fallback = "none"
+        try store.add(e)
+        let back = HistoryStore(url: url).entries()
+        #expect(back.first?.rejections == ["chunk 2: levenshtein_ratio 0.41 (limit 0.25)"] && back.first?.fallback == "none")
+        // a history file written before Phase 3 has neither field
+        let old = #"[{"id":"x","date":"2026-11-29T10:00:00Z","appBundleID":"b","appName":"A","mode":"diacritics","capture":"ax","replace":"ax","input":"a","output":"b"}]"#
+        try Data(old.utf8).write(to: url)
+        let loaded = HistoryStore(url: url).entries()
+        #expect(loaded.count == 1 && loaded[0].rejections == nil && loaded[0].fallback == nil)
+    }
+
     @Test func historyKeepsTheLastNNewestFirstAndSurvivesReload() throws {
         let url = tempDir().appendingPathComponent("history.json")
         let store = HistoryStore(url: url, limit: 3)
@@ -51,7 +68,7 @@ import Testing
     @Test func relayRoundTripsBytesAndReportsErrors() async throws {
         let dir = URL(fileURLWithPath: "/tmp/chk-relay-\(UInt32.random(in: 0...99999))")
         let sock = dir.appendingPathComponent("d.sock").path
-        let server = RelayServer(path: sock) { text in
+        let server = RelayServer(path: sock) { _, text in
             if text == "boom" { throw PipelineError.engine("kaboom") }
             return text.uppercased()
         }
@@ -85,13 +102,13 @@ import Testing
     @Test func aLiveServerIsNotStolenFromByASecondStart() throws {
         let dir = URL(fileURLWithPath: "/tmp/chk-relay-\(UInt32.random(in: 0...99999))")
         let sock = dir.appendingPathComponent("d.sock").path
-        let first = RelayServer(path: sock) { _ in "first" }
+        let first = RelayServer(path: sock) { _, _ in "first" }
         try first.start()
         defer {
             first.stop()
             try? FileManager.default.removeItem(at: dir)
         }
-        let second = RelayServer(path: sock) { _ in "second" }
+        let second = RelayServer(path: sock) { _, _ in "second" }
         #expect(throws: RelayError.self) { try second.start() }
         #expect(try RelayClient.diacritics("x", socketPath: sock) == "first")
         second.stop()  // never started: must not remove the first one's socket
@@ -103,7 +120,7 @@ import Testing
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let sock = dir.appendingPathComponent("d.sock").path
         FileManager.default.createFile(atPath: sock, contents: Data("stale".utf8))
-        let server = RelayServer(path: sock) { $0 }
+        let server = RelayServer(path: sock) { $1 }
         try server.start()
         defer {
             server.stop()

@@ -1,0 +1,202 @@
+[
+ {
+  "name": "a comma is kept",
+  "source": "Zeptal jsem se kamaráda jestli půjde",
+  "output": "Zeptal jsem se kamaráda, jestli půjde",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Zeptal jsem se kamaráda, jestli půjde",
+  "kept": 1,
+  "dropped": 0
+ },
+ {
+  "name": "a comma is dropped when punctuation is off",
+  "source": "Zeptal jsem se kamaráda jestli půjde",
+  "output": "Zeptal jsem se kamaráda, jestli půjde",
+  "punctuation": "none",
+  "max_word_distance": 2,
+  "text": "Zeptal jsem se kamaráda jestli půjde",
+  "kept": 0,
+  "dropped": 1
+ },
+ {
+  "name": "a comma is kept by the comma-only policy",
+  "source": "Zeptal jsem se kamaráda jestli půjde",
+  "output": "Zeptal jsem se kamaráda, jestli půjde",
+  "punctuation": "comma",
+  "max_word_distance": 2,
+  "text": "Zeptal jsem se kamaráda, jestli půjde",
+  "kept": 1,
+  "dropped": 0
+ },
+ {
+  "name": "a full stop is dropped by the comma-only policy",
+  "source": "Je to tak",
+  "output": "Je to tak.",
+  "punctuation": "comma",
+  "max_word_distance": 2,
+  "text": "Je to tak",
+  "kept": 0,
+  "dropped": 1
+ },
+ {
+  "name": "a full stop is kept by the all policy",
+  "source": "Je to tak",
+  "output": "Je to tak.",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Je to tak.",
+  "kept": 1,
+  "dropped": 0
+ },
+ {
+  "name": "a one-letter word edit is kept",
+  "source": "Včera jsme sli do divadla",
+  "output": "Včera jsme šli do divadla",
+  "punctuation": "all",
+  "max_word_distance": 1,
+  "text": "Včera jsme šli do divadla",
+  "kept": 1,
+  "dropped": 0
+ },
+ {
+  "name": "word edits are off at distance 0",
+  "source": "Včera jsme sli do divadla",
+  "output": "Včera jsme šli do divadla",
+  "punctuation": "all",
+  "max_word_distance": 0,
+  "text": "Včera jsme sli do divadla",
+  "kept": 0,
+  "dropped": 1
+ },
+ {
+  "name": "an inserted word is dropped, the other edit stays",
+  "source": "Dnes jsem videl psa",
+  "output": "Dnes jsem viděl hezkého psa",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Dnes jsem viděl psa",
+  "kept": 1,
+  "dropped": 1
+ },
+ {
+  "name": "an appended word is dropped",
+  "source": "Dnes jsme šli",
+  "output": "Dnes jsme šli domů",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Dnes jsme šli",
+  "kept": 0,
+  "dropped": 1
+ },
+ {
+  "name": "a reordering is dropped",
+  "source": "jsem nemohla přijít",
+  "output": "nemohla jsem přijít",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "jsem nemohla přijít",
+  "kept": 0,
+  "dropped": 2
+ },
+ {
+  "name": "an edit inside a protected token is dropped",
+  "source": "Přijdu v 12:30",
+  "output": "Přijdu v 12:35",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Přijdu v 12:30",
+  "kept": 0,
+  "dropped": 1
+ },
+ {
+  "name": "a word at distance 3 is dropped at 2 and kept at 3",
+  "source": "Dlouho a termiťané žili",
+  "output": "Dlouho a termiány žili",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Dlouho a termiťané žili",
+  "kept": 0,
+  "dropped": 1
+ },
+ {
+  "name": "... kept at distance 3",
+  "source": "Dlouho a termiťané žili",
+  "output": "Dlouho a termiány žili",
+  "punctuation": "all",
+  "max_word_distance": 3,
+  "text": "Dlouho a termiány žili",
+  "kept": 1,
+  "dropped": 0
+ },
+ {
+  "name": "two word edits are both kept",
+  "source": "Dnes sli do lesa a videli srnu",
+  "output": "Dnes šli do lesa a viděli srnu",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Dnes šli do lesa a viděli srnu",
+  "kept": 2,
+  "dropped": 0
+ },
+ {
+  "name": "spacing around a comma is fixed even without punctuation edits",
+  "source": "Ahoj ,svete",
+  "output": "Ahoj, svete",
+  "punctuation": "none",
+  "max_word_distance": 2,
+  "text": "Ahoj, svete",
+  "kept": 2,
+  "dropped": 0
+ },
+ {
+  "name": "a word edit with a comma goes with the comma policy",
+  "source": "Videli jsme",
+  "output": "Viděli, jsme",
+  "punctuation": "comma",
+  "max_word_distance": 2,
+  "text": "Viděli, jsme",
+  "kept": 1,
+  "dropped": 0
+ },
+ {
+  "name": "a word edit with a comma is dropped as a whole when punctuation is off",
+  "source": "Videli jsme",
+  "output": "Viděli, jsme",
+  "punctuation": "none",
+  "max_word_distance": 2,
+  "text": "Videli jsme",
+  "kept": 0,
+  "dropped": 1
+ },
+ {
+  "name": "case counts as one character",
+  "source": "praha je krásná",
+  "output": "Praha je krásná",
+  "punctuation": "all",
+  "max_word_distance": 1,
+  "text": "Praha je krásná",
+  "kept": 1,
+  "dropped": 0
+ },
+ {
+  "name": "an unchanged answer has no edits",
+  "source": "Ahoj 👨‍👩‍👧 světe",
+  "output": "Ahoj 👨‍👩‍👧 světe",
+  "punctuation": "all",
+  "max_word_distance": 2,
+  "text": "Ahoj 👨‍👩‍👧 světe",
+  "kept": 0,
+  "dropped": 0
+ },
+ {
+  "name": "an emoji sequence stays whole next to a kept edit",
+  "source": "Ahoj 👨‍👩‍👧 svete",
+  "output": "Ahoj 👨‍👩‍👧 světe",
+  "punctuation": "all",
+  "max_word_distance": 1,
+  "text": "Ahoj 👨‍👩‍👧 světe",
+  "kept": 1,
+  "dropped": 0
+ }
+]

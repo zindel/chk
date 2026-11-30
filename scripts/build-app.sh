@@ -4,8 +4,12 @@
 #   Contents/MacOS/chk                                  menu-bar app (LSUIElement)
 #   Contents/Helpers/chk-cli                            the CLI (editor integrations call it)
 #   Contents/XPCServices/io.github.zindel.chk.inference.xpc
-#       Contents/MacOS/chk-inference                    stage A host
+#       Contents/MacOS/chk-inference                    stage A + stage B host (MLX)
 #       Contents/Resources/diacritics/{diacritics.mlmodelc,diacritics.dict,diacritics.json}
+#       Contents/Resources/mlx-swift_Cmlx.bundle        the Metal shader library of MLX (default.metallib), and
+#                                                       swift-transformers_Hub.bundle; `swift build` compiles them
+#   Contents/Helpers/*.bundle                           the same two next to chk-cli, which also runs the model in process
+#   Contents/Resources/manifest.json                    models/manifest.json: where the app downloads the grammar model from
 #
 # Signing (inside out: cli, xpc service, app): $CHK_SIGN_IDENTITY, else the identity "chk Local Dev" if the keychain has
 # it (`make dev-cert`), else ad hoc "-" (then the Accessibility grant is lost on every rebuild).
@@ -29,6 +33,11 @@ cd "$root/app"
 swift build -c release
 bin="$(swift build -c release --show-bin-path)"
 for p in chk chk-cli chk-inference; do [[ -x "$bin/$p" ]] || { echo "build-app: $bin/$p missing (swift build failed?)" >&2; exit 1; }; done
+
+# MLX needs its Metal library at run time: SwiftPM builds it into mlx-swift_Cmlx.bundle next to the products.
+mlxb="$bin/mlx-swift_Cmlx.bundle"
+[[ -f "$mlxb/Contents/Resources/default.metallib" ]] || { echo "build-app: $mlxb/Contents/Resources/default.metallib missing (the Metal toolchain: xcodebuild -downloadComponent MetalToolchain)" >&2; exit 1; }
+[[ -f "$root/models/manifest.json" ]] || { echo "build-app: models/manifest.json missing" >&2; exit 1; }
 
 version="$(sed -n 's/.*static let release = "\(.*\)".*/\1/p' Sources/ChkCore/Version.swift)"
 [[ -n "$version" ]] || { echo "build-app: cannot read ChkVersion.release" >&2; exit 1; }
@@ -68,6 +77,15 @@ cp "$bin/chk" "$out/Contents/MacOS/chk"
 cp "$bin/chk-cli" "$out/Contents/Helpers/chk-cli"
 cp "$bin/chk-inference" "$xpc/Contents/MacOS/chk-inference"
 cp -R "$model/diacritics.mlmodelc" "$model/diacritics.dict" "$model/diacritics.json" "$xpc/Contents/Resources/diacritics/"
+# SwiftPM resource bundles the helper needs at run time: MLX's Metal library (default.metallib) and the fallback tokenizer
+# configs of swift-transformers (Bundle.module traps when its bundle is absent). An explicit list: the release directory also
+# holds test bundles. A missing one fails the build.
+for name in mlx-swift_Cmlx.bundle swift-transformers_Hub.bundle; do
+  [[ -d "$bin/$name" ]] || { echo "build-app: $bin/$name is missing (swift build -c release)" >&2; rm -rf "$out"; exit 1; }
+  cp -R "$bin/$name" "$xpc/Contents/Resources/"
+  cp -R "$bin/$name" "$out/Contents/Helpers/"
+done
+cp "$root/models/manifest.json" "$out/Contents/Resources/manifest.json"
 # app icon: the iconset is drawn by the app binary itself from the glyph's path data (no assets, no network)
 iconset="$(mktemp -d)/AppIcon.iconset"
 "$bin/chk" --render-icon "$iconset" && iconutil -c icns "$iconset" -o "$out/Contents/Resources/AppIcon.icns" ||
@@ -113,6 +131,7 @@ kc=()
 opts=()
 [[ "${CHK_HARDENED:-1}" == "1" ]] && opts+=(--options runtime)
 sign() { codesign --force --sign "$identity" ${kc[@]+"${kc[@]}"} ${opts[@]+"${opts[@]}"} "$@"; }
+for b in "$out"/Contents/Helpers/*.bundle "$xpc"/Contents/Resources/*.bundle; do sign "$b"; done
 sign --identifier "$cli_id" "$out/Contents/Helpers/chk-cli"
 sign "$xpc"
 sign "$out"

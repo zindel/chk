@@ -39,7 +39,8 @@ import AppKit
         panel.contentView = effect
     }
 
-    func show(_ text: String, seconds: Double = 2) {
+    /// `sticky`: stays until `hide()` (a long wait); otherwise it goes after a few seconds.
+    func show(_ text: String, sticky: Bool = false) {
         label.stringValue = text
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
@@ -49,9 +50,16 @@ import AppKit
         }
         panel.orderFrontRegardless()
         hideTask?.cancel()
+        hideTask = nil
+        guard !sticky else { return }
         hideTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
             if !Task.isCancelled { self?.panel.orderOut(nil) }
         }
+    }
+
+    func hide() {
+        hideTask?.cancel()
+        panel.orderOut(nil)
     }
 }

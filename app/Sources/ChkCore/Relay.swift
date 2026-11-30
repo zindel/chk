@@ -1,12 +1,14 @@
 import Darwin
 import Foundation
 
-/// The app's diacritics relay for `chk-cli diacritics -` (a bundled XPC service is only reachable from its own
-/// app, so the app listens on a Unix domain socket and forwards to the helper).
+/// The app's relay for `chk-cli diacritics -` and `chk-cli grammar -` (a bundled XPC service is only reachable from
+/// its own app, so the app listens on a Unix domain socket and forwards to the helper).
 ///
 /// Wire format, all integers big-endian:
-///   request  = u32 length, then that many UTF-8 bytes of text
+///   request  = u32 (mode in bits 28–31, length in bits 0–27), then `length` UTF-8 bytes of text.
+///              Mode 0 is diacritics, so a client from before the grammar mode still works.
 ///   response = u8 status (0 ok, 1 error), u32 length, then UTF-8 bytes (the result, or the error message)
+/// A client that closes the socket while a grammar request runs cancels it.
 public enum Relay {
     public static let maxPayload = 64 << 20
     public static let sockaddrLimit = 103
@@ -123,13 +125,22 @@ public enum RelayClient {
         _ text: String, socketPath: String = Relay.defaultSocketURL.path, connectTimeoutMs: Int = 50,
         responseTimeoutSeconds: Int = 120
     ) throws -> String {
+        try run(.diacritics, text, socketPath: socketPath, connectTimeoutMs: connectTimeoutMs, responseTimeoutSeconds: responseTimeoutSeconds)
+    }
+
+    /// `responseTimeoutSeconds`: a grammar run of 2 000 characters takes minutes on a slow Mac.
+    public static func run(
+        _ mode: CorrectionMode, _ text: String, socketPath: String = Relay.defaultSocketURL.path, connectTimeoutMs: Int = 50,
+        responseTimeoutSeconds: Int? = nil
+    ) throws -> String {
+        let responseTimeoutSeconds = responseTimeoutSeconds ?? (mode == .grammar ? 900 : 120)
         let payload = Data(text.utf8)
         guard payload.count <= Relay.maxPayload else { throw RelayError.remote("text too large for the relay") }
         let fd = try connectSocket(socketPath, timeoutMs: connectTimeoutMs)
         defer { close(fd) }
         var tv = timeval(tv_sec: responseTimeoutSeconds, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
-        try writeAll(fd, be32(payload.count) + payload)
+        try writeAll(fd, be32(Int(mode.rawValue << 28) | payload.count) + payload)
         let head = try readExactly(fd, 5)
         let status = head[head.startIndex]
         let n = readBE32(head.dropFirst())
@@ -146,7 +157,7 @@ public enum RelayClient {
 /// Listens on the socket and answers each request with `handler`. Socket 0600 in a 0700 directory; a stale
 /// socket file from a crashed run is replaced on start, ours is removed on `stop()`.
 public final class RelayServer: @unchecked Sendable {
-    public typealias Handler = @Sendable (String) async throws -> String
+    public typealias Handler = @Sendable (CorrectionMode, String) async throws -> String
 
     public let path: String
     private let handler: Handler
@@ -226,13 +237,15 @@ public final class RelayServer: @unchecked Sendable {
         var tv = timeval(tv_sec: 30, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         do {
-            let n = readBE32(try readExactly(fd, 4))
+            let head = readBE32(try readExactly(fd, 4))
+            let n = head & 0x0FFF_FFFF
+            guard let mode = CorrectionMode(rawValue: UInt32(head >> 28)) else { return try reply(fd, status: 1, "unknown relay mode") }
             guard n <= Relay.maxPayload else { return try reply(fd, status: 1, "request too large") }
             let body = try readExactly(fd, n)
             guard let text = String(data: body, encoding: .utf8) else { return try reply(fd, status: 1, "request is not UTF-8") }
             do {
                 let handler = self.handler
-                try reply(fd, status: 0, try blocking { try await handler(text) })
+                try reply(fd, status: 0, try blocking(watching: fd) { try await handler(mode, text) })
             } catch let e as RelayError {
                 throw e
             } catch {
@@ -243,15 +256,22 @@ public final class RelayServer: @unchecked Sendable {
 
     private final class ResultBox: @unchecked Sendable { var result: Result<String, Error>? }
 
-    /// Waits for async work from this blocking client thread.
-    private func blocking(_ op: @escaping @Sendable () async throws -> String) throws -> String {
+    /// Waits for async work from this blocking client thread. A client that hangs up meanwhile cancels the work
+    /// (⌃C on `chk-cli grammar -`), so the model stops instead of running for nobody.
+    private func blocking(watching fd: Int32, _ op: @escaping @Sendable () async throws -> String) throws -> String {
         let box = ResultBox()
         let sem = DispatchSemaphore(value: 0)
-        Task.detached {
+        let task = Task.detached {
             do { box.result = .success(try await op()) } catch { box.result = .failure(error) }
             sem.signal()
         }
-        sem.wait()
+        while sem.wait(timeout: .now() + .milliseconds(100)) == .timedOut {
+            var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            if poll(&p, 1, 0) > 0 && p.revents != 0 {
+                var byte: UInt8 = 0
+                if recv(fd, &byte, 1, MSG_PEEK) <= 0 { task.cancel() }  // closed (or reset)
+            }
+        }
         return try box.result!.get()
     }
 

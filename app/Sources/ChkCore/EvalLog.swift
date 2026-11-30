@@ -49,8 +49,17 @@ public struct EvalCorrection: Encodable, Sendable, Equatable {
 
     public struct Guardrails: Encodable, Sendable, Equatable {
         public struct RejectedChunk: Encodable, Sendable, Equatable {
+            /// 0-based index of the chunk in the text.
             public var chunk: Int
             public var reason: String
+            public var value: Double?
+            public var threshold: Double?
+            public init(chunk: Int, reason: String, value: Double? = nil, threshold: Double? = nil) {
+                self.chunk = chunk
+                self.reason = reason
+                self.value = value
+                self.threshold = threshold
+            }
         }
         public var rejectedChunks: [RejectedChunk]
         public var fallback: String
@@ -62,19 +71,25 @@ public struct EvalCorrection: Encodable, Sendable, Equatable {
 
     public struct Latency: Encodable, Sendable, Equatable {
         public var stageA: Int
+        public var stageB: Int?
         public var total: Int
-        public init(stageA: Int, total: Int) {
+        public init(stageA: Int, stageB: Int? = nil, total: Int) {
             self.stageA = stageA
+            self.stageB = stageB
             self.total = total
         }
     }
 
     public struct Versions: Encodable, Sendable, Equatable {
         public var stageA: String
+        public var stageB: String?
+        public var prompt: String?
         public var pipeline: String
         public var macos: String
-        public init(stageA: String, pipeline: String, macos: String) {
+        public init(stageA: String, stageB: String? = nil, prompt: String? = nil, pipeline: String, macos: String) {
             self.stageA = stageA
+            self.stageB = stageB
+            self.prompt = prompt
             self.pipeline = pipeline
             self.macos = macos
         }

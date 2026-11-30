@@ -17,12 +17,15 @@ signals for unknown ids are ignored) and writes, into `python/data/local/own/` (
    `model_confirmed` (the user accepted the model's output: biased towards the model). A correction that was
    only copied (`copied_only`) or not applied (`none`) and has no signal is not accepted and is left out.
  * `diac-own-negatives.jsonl`: undone / rejected records (hard negatives for regression checks).
+ * `gec-own.jsonl`: the grammar (`mode: grammar`, ⌃⌥G) records as (input, stage A output, final output) pairs for
+   the judge (`chk.eval.judge`, PLAN §7.5) and the 30-item spot-check: `signal` is the merged signal, `flagged`
+   marks the likely failures (undone, rejected, edited later; the user's later text is kept as `later_text`) and
+   flagged records come first, then the rest in log order. Rejected chunks and the fallback are kept.
  * `summary.json`, printed as well: counts per signal, label and subset and the progress towards the 600 records
    (300 dev / 300 test, all gold-bearing labels together) after which these sets replace the public proxies.
 
 Dev/test split: sha256 of the record id, parity. Records whose stripped input was already taken are
-dropped as duplicates (a text fixed twice must not land in both splits). Grammar (`mode: grammar`) records are
-ignored in Phase 2. Malformed lines and lines of a schema other than 1 are counted and skipped.
+dropped as duplicates (a text fixed twice must not land in both splits). Malformed lines and lines of a schema other than 1 are counted and skipped.
 """
 
 from __future__ import annotations
@@ -46,6 +49,8 @@ SCHEMA = (
 USER_SIGNALS = ("undone", "rejected")  # explicit user feedback beats any automatic signal
 LABELS = ("accepted_unchanged", "accepted_session", "edited_later")  # signals of the dev/test records
 TARGET = 600  # 300 dev + 300 test, PLAN §7.6
+GEC_TARGET = 300  # grammar records before gec-own replaces the public proxies, PLAN §7.6
+FLAGGED = (*USER_SIGNALS, "edited_later")  # likely failures: listed first for the spot-check
 
 
 def split_of(record_id: str) -> str:
@@ -103,12 +108,30 @@ def has_czech_diacritics(text: str) -> bool:
 
 def build(corrections: list[dict]) -> dict:
     """Pure function of the merged records: the sets and the summary."""
-    sets: dict[str, list[dict]] = {"dev": [], "test": [], "negatives": []}
+    sets: dict[str, list[dict]] = {"dev": [], "test": [], "negatives": [], "gec": []}
     stats: Counter = Counter()
     seen_inputs: set[str] = set()
     for rec in corrections:
+        if rec.get("mode") == "grammar":
+            g = rec.get("guardrails") or {}
+            signal = rec.get("signal", "unknown")
+            sets["gec"].append(
+                {
+                    "id": rec["id"],
+                    "input": rec.get("input", ""),
+                    "stage_a_output": rec.get("stage_a_output", ""),
+                    "output": rec.get("final_output", ""),
+                    "signal": signal,
+                    "flagged": signal in FLAGGED,
+                    "later_text": (rec.get("later_text") or {}).get("text"),
+                    "rejected_chunks": g.get("rejected_chunks", []),
+                    "fallback": g.get("fallback", "none"),
+                    "app": (rec.get("app") or {}).get("bundle_id"),
+                }
+            )
+            continue
         if rec.get("mode") != "diacritics":
-            stats["ignored_non_diacritics"] += 1
+            stats["ignored_unknown_mode"] += 1
             continue
         signal = rec.get("signal", "unknown")
         if signal in ("undone", "rejected"):
@@ -142,6 +165,7 @@ def build(corrections: list[dict]) -> dict:
         sets[split_of(rec["id"])].append(
             {"id": rec["id"], "text": gold, "input": stripped, "subset": subset, "signal": signal}
         )
+    sets["gec"].sort(key=lambda r: not r["flagged"])  # stable: flagged first, log order within each group
     gold_items = sets["dev"] + sets["test"]
     summary = {
         "records": len(corrections),
@@ -153,6 +177,13 @@ def build(corrections: list[dict]) -> dict:
         "subsets": {
             s: sum(1 for r in gold_items if r["subset"] == s) for s in ("user_diacritics", "model_confirmed")
         },
+        "gec": {
+            "records": len(sets["gec"]),
+            "flagged": sum(r["flagged"] for r in sets["gec"]),
+            "fallbacks": sum(r["fallback"] != "none" for r in sets["gec"]),
+            "target": GEC_TARGET,
+            "progress": f"{len(sets['gec'])}/{GEC_TARGET}",
+        },
         "target": TARGET,
         "progress": f"{len(gold_items)}/{TARGET} "
         f"(dev {len(sets['dev'])}/{TARGET // 2}, test {len(sets['test'])}/{TARGET // 2})",
@@ -162,7 +193,7 @@ def build(corrections: list[dict]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="turn the app's eval log into diac-own-* sets")
+    ap = argparse.ArgumentParser(description="turn the app's eval log into diac-own-* and gec-own sets")
     ap.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR)
     ap.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     args = ap.parse_args(argv)
@@ -177,12 +208,13 @@ def main(argv: list[str] | None = None) -> int:
     write_jsonl(out / "diac-own-dev.jsonl", result["sets"]["dev"])
     write_jsonl(out / "diac-own-test.jsonl", result["sets"]["test"])
     write_jsonl(out / "diac-own-negatives.jsonl", result["sets"]["negatives"])
+    write_jsonl(out / "gec-own.jsonl", result["sets"]["gec"])
     (out / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
     )
-    ignored = summary["counters"].get("ignored_non_diacritics", 0)
+    ignored = summary["counters"].get("ignored_unknown_mode", 0)
     if ignored:
-        print(f"ignored {ignored} non-diacritics (grammar) records: gec-own arrives with Phase 3")
+        print(f"ignored {ignored} records of an unknown mode")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     print(f"wrote {out}")
     return 0

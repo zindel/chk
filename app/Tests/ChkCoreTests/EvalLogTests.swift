@@ -197,6 +197,34 @@ import Testing
     }
 
     /// The committed sample is what the Swift writer produces; `python/tests/test_own_evals.py` reads the same file.
+    @Test func aGrammarRecordCarriesStageBFields() throws {
+        let dir = tempDir()
+        let log = EvalLog(directory: dir, enabled: true)
+        let rec = try #require(Self.sampleRecords().last)
+        #expect(try log.append(rec))
+        let r = try lines(dir, "2026-11.jsonl")[0]
+        #expect(r["mode"] as? String == "grammar")
+        #expect(r["stage_a_output"] as? String != r["final_output"] as? String)
+        let g = r["guardrails"] as! [String: Any]
+        let rej = (g["rejected_chunks"] as! [[String: Any]])[0]
+        #expect(rej["chunk"] as? Int == 1 && rej["reason"] as? String == "levenshtein_ratio")
+        #expect(rej["value"] as? Double == 0.31 && rej["threshold"] as? Double == 0.25)
+        #expect(g["fallback"] as? String == "none")
+        let lat = r["latency_ms"] as! [String: Any]
+        #expect(lat["stage_a"] as? Int == 41 && lat["stage_b"] as? Int == 2810 && lat["total"] as? Int == 3100)
+        let v = r["versions"] as! [String: Any]
+        #expect(v["stage_b"] as? String == "qwen3-1.7b-4bit+sha256:0e86d9677e51" && v["prompt"] as? String == "gec-v1")
+    }
+
+    @Test func aDiacriticsRecordHasNoStageBKeys() throws {
+        let dir = tempDir()
+        let log = EvalLog(directory: dir, enabled: true)
+        try log.append(record("A"))
+        let r = try lines(dir, "2026-11.jsonl")[0]
+        #expect((r["latency_ms"] as! [String: Any])["stage_b"] == nil)
+        #expect((r["versions"] as! [String: Any])["stage_b"] == nil && (r["versions"] as! [String: Any])["prompt"] == nil)
+    }
+
     @Test func writerOutputEqualsTheCommittedSample() throws {
         let dir = tempDir()
         let log = EvalLog(directory: dir, enabled: true)
@@ -222,6 +250,15 @@ import Testing
             rec("01JD0000000000000000000002", "2026-11-29T10:05:00.000+01:00", "com.tinyspeck.slackmacgap", "chat", "Zitra se vidime", "Zítra se vidíme", capture: "clipboard", replace: "clipboard"),
             rec("01JD0000000000000000000003", "2026-11-29T10:10:00.000+01:00", "com.apple.mail", "email", "Dekuji za pomoc", "Děkuji za pomoc", capture: "ax", replace: "ax"),
             rec("01JD0000000000000000000004", "2026-11-29T10:15:00.000+01:00", "com.apple.Notes", "notes", "Poslal jsem to včera", "Poslal jsem to včera", capture: "ax", replace: "none"),
+            EvalCorrection(
+                id: "01JD0000000000000000000005", ts: "2026-11-29T10:20:00.000+01:00",
+                app: .init(bundleID: "com.apple.mail", category: "email", capture: "ax", replace: "ax"), mode: "grammar",
+                input: "Zitra pojedu do Brna a videl jsem tam sveho kamarada. Byl to dlouhy den",
+                stageAOutput: "Zítra pojedu do Brna a viděl jsem tam svého kamaráda. Byl to dlouhý den",
+                finalOutput: "Zítra pojedu do Brna a viděl jsem tam svého kamaráda. Byl to dlouhý den.",
+                guardrails: .init(rejectedChunks: [.init(chunk: 1, reason: "levenshtein_ratio", value: 0.31, threshold: 0.25)], fallback: "none"),
+                latencyMs: .init(stageA: 41, stageB: 2810, total: 3100),
+                versions: .init(stageA: "diac-v1+sha256:9d0bcffe3fb0", stageB: "qwen3-1.7b-4bit+sha256:0e86d9677e51", prompt: "gec-v1", pipeline: "0.3.0", macos: "27.0.1")),
         ]
     }
 

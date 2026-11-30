@@ -22,6 +22,7 @@ import coremltools as ct
 import numpy as np
 import torch
 
+from chk import memguard
 from chk.diacritics import parity
 from chk.diacritics.dictfeat import LEXICON_PATH
 from chk.diacritics.infer import load_checkpoint
@@ -188,4 +189,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    memguard.run("diac-export", main, mlx=False)

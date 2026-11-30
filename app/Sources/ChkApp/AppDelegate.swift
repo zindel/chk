@@ -21,7 +21,7 @@ import SwiftUI
         statusItem.menu = menu
         // @Published emits before the value is stored: update on the next turn of the main loop
         iconWatch = Publishers.Merge3(
-            model.$busy.map { _ in () }, model.$trusted.map { _ in () }, model.$hotkeyError.map { _ in () }
+            model.$runningMode.map { _ in () }, model.$trusted.map { _ in () }, model.$hotkeyError.map { _ in () }
         ).receive(on: DispatchQueue.main).sink { [weak self] in self?.updateIcon() }
         if !model.trusted { showOnboarding() }
     }
@@ -47,12 +47,20 @@ import SwiftUI
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         model.refreshTrust()
+        model.refreshModelState()
         menu.removeAllItems()
         let go = menu.addItem(withTitle: "Restore diacritics  \(model.settings.diacriticsShortcut.display)", action: #selector(restoreDiacritics), keyEquivalent: "")
         go.target = self
         go.isEnabled = !model.busy
-        let grammar = menu.addItem(withTitle: "Fix grammar  \(model.settings.grammarShortcut.display) (Phase 3)", action: nil, keyEquivalent: "")
-        grammar.isEnabled = false
+        let grammar = menu.addItem(withTitle: "Fix grammar  \(model.settings.grammarShortcut.display)", action: #selector(fixGrammar), keyEquivalent: "")
+        grammar.target = self
+        grammar.isEnabled = !model.busy
+        if model.busy && model.runningMode == .grammar {
+            menu.addItem(withTitle: "Cancel  (Esc)", action: #selector(cancelRun), keyEquivalent: "").target = self
+        }
+        if !model.modelInstalled {
+            menu.addItem(withTitle: "Download grammar model…", action: #selector(downloadModel), keyEquivalent: "").target = self
+        }
         if let err = model.hotkeyError {
             let item = menu.addItem(withTitle: "⚠︎ \(err)", action: #selector(openSettings), keyEquivalent: "")
             item.target = self
@@ -68,6 +76,13 @@ import SwiftUI
     }
 
     @objc private func restoreDiacritics() { model.restoreDiacritics() }
+    @objc private func fixGrammar() { model.fixGrammar() }
+    @objc private func cancelRun() { model.cancelRun() }
+    /// Starts the download and opens Settings, where its progress and its cancel button are.
+    @objc private func downloadModel() {
+        model.downloadGrammarModel()
+        openSettings()
+    }
     @objc private func openHistory() { show(.history, title: "chk — History", resizable: true) { HistoryView(model: self.model) } }
     @objc private func openSettings() { show(.settings, title: "chk — Settings") { SettingsView(model: self.model) } }
     @objc private func grantAccessibility() { showOnboarding() }

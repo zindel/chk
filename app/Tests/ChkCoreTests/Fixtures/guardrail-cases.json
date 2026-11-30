@@ -1,0 +1,167 @@
+[
+ {
+  "name": "unchanged text passes",
+  "source": "Ahoj světe, jak se máš?",
+  "output": "Ahoj světe, jak se máš?",
+  "truncated": false,
+  "reason": null,
+  "value": null,
+  "threshold": null
+ },
+ {
+  "name": "a comma added passes",
+  "source": "Zeptal jsem se kamaráda jestli půjde",
+  "output": "Zeptal jsem se kamaráda, jestli půjde",
+  "truncated": false,
+  "reason": null,
+  "value": null,
+  "threshold": null
+ },
+ {
+  "name": "budget hit",
+  "source": "Ahoj světe",
+  "output": "Ahoj svě",
+  "truncated": true,
+  "reason": "truncated",
+  "value": 1,
+  "threshold": 0
+ },
+ {
+  "name": "blank answer",
+  "source": "Ahoj světe",
+  "output": "  \n ",
+  "truncated": false,
+  "reason": "empty",
+  "value": 0,
+  "threshold": 1
+ },
+ {
+  "name": "scaffold echoed",
+  "source": "Ahoj světe",
+  "output": "Text: Ahoj světe",
+  "truncated": false,
+  "reason": "leak",
+  "value": 1,
+  "threshold": 0
+ },
+ {
+  "name": "scaffold echoed on a later line",
+  "source": "Ahoj světe",
+  "output": "Ahoj světe\n  Opravený TEXT: Ahoj světe",
+  "truncated": false,
+  "reason": "leak",
+  "value": 1,
+  "threshold": 0
+ },
+ {
+  "name": "mode line echoed",
+  "source": "Ahoj světe",
+  "output": "Režim: konzervativní",
+  "truncated": false,
+  "reason": "leak",
+  "value": 1,
+  "threshold": 0
+ },
+ {
+  "name": "word text: inside a line is no leak",
+  "source": "Ahoj světe",
+  "output": "Ahoj světe",
+  "truncated": false,
+  "reason": null,
+  "value": null,
+  "threshold": null
+ },
+ {
+  "name": "a line break appears",
+  "source": "Ahoj světe",
+  "output": "Ahoj\nsvěte",
+  "truncated": false,
+  "reason": "newlines",
+  "value": 1,
+  "threshold": 0
+ },
+ {
+  "name": "a protected time is changed",
+  "source": "Napiš na jan@seznam.cz v 12:30",
+  "output": "Napiš na jan@seznam.cz v 12:35",
+  "truncated": false,
+  "reason": "protected_tokens",
+  "value": 2,
+  "threshold": 0
+ },
+ {
+  "name": "a protected url is dropped",
+  "source": "Viz https://a.cz/x dnes",
+  "output": "Viz dnes",
+  "truncated": false,
+  "reason": "protected_tokens",
+  "value": 1,
+  "threshold": 0
+ },
+ {
+  "name": "too many words",
+  "source": "Dnes jsme šli do lesa",
+  "output": "Dnes jsme šli do lesa a pak domů",
+  "truncated": false,
+  "reason": "word_ratio",
+  "value": 1.6,
+  "threshold": 1.2
+ },
+ {
+  "name": "too few words",
+  "source": "Dnes jsme šli do lesa",
+  "output": "Dnes šli",
+  "truncated": false,
+  "reason": "word_ratio",
+  "value": 0.4,
+  "threshold": 0.8
+ },
+ {
+  "name": "rewritten word",
+  "source": "Ahoj světe",
+  "output": "Čau světe",
+  "truncated": false,
+  "reason": "levenshtein_ratio",
+  "value": 0.4,
+  "threshold": 0.25
+ },
+ {
+  "name": "same rewrite with a looser limit passes",
+  "source": "Ahoj světe",
+  "output": "Čau světe",
+  "truncated": false,
+  "reason": null,
+  "value": null,
+  "threshold": null,
+  "thresholds": {
+   "levenshtein": 0.5
+  }
+ },
+ {
+  "name": "one sentence split into four",
+  "source": "Přišel jsem domů a šel spát.",
+  "output": "Přišel jsem. Domů. A šel. Spát.",
+  "truncated": false,
+  "reason": "sentence_count",
+  "value": 3,
+  "threshold": 1
+ },
+ {
+  "name": "stage B restoring the diacritics of an ALL-CAPS word is a change",
+  "source": "Prosím, NEPOSÍLEJ to dál.",
+  "output": "Prosím, NEPOSILEJ to dál.",
+  "truncated": false,
+  "reason": "protected_tokens",
+  "value": 2,
+  "threshold": 0
+ },
+ {
+  "name": "an ALL-CAPS word kept as it is passes",
+  "source": "Prosím, NEPOSÍLEJ to dal.",
+  "output": "Prosím, NEPOSÍLEJ to dál.",
+  "truncated": false,
+  "reason": null,
+  "value": null,
+  "threshold": null
+ }
+]

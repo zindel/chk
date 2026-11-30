@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from sacrebleu.metrics import CHRF
 
-from chk.eval.protected import survival
+from chk.eval.protected import protected_tokens
 
 
 def _ngrams(toks: Sequence[str], n: int) -> Counter:
@@ -63,7 +63,8 @@ def noop_accuracy(inputs: Sequence[str], outputs: Sequence[str]) -> float:
 def protected_survival(inputs: Sequence[str], outputs: Sequence[str]) -> dict:
     kept = total = items_ok = items = 0
     for i, o in zip(inputs, outputs, strict=True):
-        k, t = survival(i, o)
+        want, have = Counter(protected_tokens(i)), Counter(protected_tokens(o))
+        k, t = sum(min(n, have[tok]) for tok, n in want.items()), sum(want.values())
         kept, total = kept + k, total + t
         if t:
             items += 1
